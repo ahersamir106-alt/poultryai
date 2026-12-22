@@ -8,7 +8,7 @@ Flockwise is a responsive, installable poultry-farm dashboard. It runs in a web 
 - Daily batch records for feed, water, mortality, average weight, medicine notes, and observations.
 - Editable batch history, batch deletion, summary metrics, and CSV export.
 - Offline symptom guidance with possible causes and practical next steps.
-- Optional Gemini responses using a user-provided API key; selected symptoms and notes are sent to Google only when enabled.
+- Optional Gemini responses using Google OAuth; each user connects a Google account and their own Google Cloud project.
 - Local photo preview to document a concern and share it with a veterinarian. Photos are not analyzed or uploaded.
 - Installable PWA with offline app shell.
 
@@ -27,7 +27,7 @@ GitHub Pages hosts static files for free. A custom domain is optional.
 
 ## Data and health guidance
 
-Farm records are stored in browser storage on each device and are not uploaded or synchronized between devices. Export CSV backups regularly. The local symptom guide works offline. To enable Gemini, open **Flock assistant → Gemini settings** and enter a Gemini API key from Google AI Studio. If connected, selected symptom labels and extra context are sent to Google as prompt text; photos and farm records are not included in the request. The API key is kept in the current tab's session storage, sent to Google for authentication, and cleared when the tab session ends or the user clears it. Since this static app calls Google directly, the key can be inspected in the browser while in use; use a restricted key and avoid shared devices. This static app does not provide Google account sign-in or multi-user login.
+Farm records are stored in browser storage on each device and are not uploaded or synchronized between devices. Export CSV backups regularly. The local symptom guide works offline. To enable Gemini, each user needs their own Google Cloud project with the Generative Language API enabled, an OAuth web client configured for the app's origin, the `generative-language.retriever` OAuth scope, and permission to use that project (typically Service Usage Consumer). Open **Flock assistant → Google Cloud setup** and enter the OAuth client ID and project ID, then select **Sign in with Google**. Set up the OAuth consent screen and add test users while the OAuth app is in testing; publishing for general use may require Google verification. Gemini API requests use the user's OAuth token and configured project quota/billing. Google access tokens are held in memory only and expire. The sign-in uses the Gemini API, not a user's Gemini consumer-app subscription. If connected, selected symptoms and extra context are sent to Google as prompt text; photos and farm records are not included. This static app does not save Google passwords or tokens.
 
 The symptom checker is educational, not a diagnosis or prescription. It does not recommend medicines or doses. Contact a licensed poultry veterinarian for diagnosis and treatment, especially for sudden or increasing deaths.
 

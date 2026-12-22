@@ -1,6 +1,8 @@
 const STORAGE_KEY = "flockwise-data-v1";
-const GEMINI_KEY_STORAGE = "flockwise-gemini-api-key-v1";
+const GEMINI_CONFIG_STORAGE = "flockwise-gemini-oauth-config-v1";
+const LEGACY_GEMINI_KEY_STORAGE = "flockwise-gemini-api-key-v1";
 const GEMINI_MODEL = "gemini-2.5-flash";
+const GEMINI_OAUTH_SCOPE = "https://www.googleapis.com/auth/generative-language.retriever";
 
 const todayISO = () => {
   const date = new Date();
@@ -25,6 +27,24 @@ function loadData() {
   return data;
 }
 
+function isValidGoogleConfig(config) {
+  return Boolean(
+    config &&
+    /^[\w.-]+\.apps\.googleusercontent\.com$/.test(config.clientId) &&
+    /^[a-z][a-z0-9-]{4,28}[a-z0-9]$/.test(config.projectId)
+  );
+}
+
+function loadGoogleConfig() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(GEMINI_CONFIG_STORAGE));
+    if (isValidGoogleConfig(saved)) return saved;
+  } catch (error) {
+    console.warn("Could not read Google Gemini settings.", error);
+  }
+  return null;
+}
+
 function saveData(data) {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
@@ -41,6 +61,10 @@ let activeView = "dashboard";
 let deferredInstallPrompt = null;
 let symptomPhotoUrl = null;
 let editingEntryId = null;
+let googleConfig = loadGoogleConfig();
+let geminiAccessToken = null;
+let geminiTokenExpiresAt = 0;
+let googleIdentityPromise = null;
 
 function showToast(message) {
   const toast = $("#toast");
@@ -416,15 +440,17 @@ function addGeminiResponseContainer() {
 }
 
 async function requestGeminiResponse(selected, context) {
-  let apiKey;
-  try {
-    apiKey = sessionStorage.getItem(GEMINI_KEY_STORAGE);
-  } catch (error) {
-    console.error("Could not read the Gemini key from session storage.", error);
-    addGeminiResponseContainer().textContent = "Gemini is unavailable because this browser blocked session storage.";
+  if (!geminiAccessToken) return;
+  if (Date.now() >= geminiTokenExpiresAt) {
+    geminiAccessToken = null;
+    geminiTokenExpiresAt = 0;
+    updateGeminiStatus();
+    const message = addGeminiResponseContainer();
+    message.textContent = "Google sign-in expired. Sign in again to request a Gemini response.";
+    message.classList.add("gemini-error");
     return;
   }
-  if (!apiKey) return;
+  if (!googleConfig) return;
 
   const responseText = addGeminiResponseContainer();
   const submitButton = $("#assistant-submit");
@@ -449,7 +475,11 @@ async function requestGeminiResponse(selected, context) {
     try {
       response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`, {
         method: "POST",
-        headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${geminiAccessToken}`,
+          "x-goog-user-project": googleConfig.projectId
+        },
         body: JSON.stringify(request)
       });
     } catch (error) {
@@ -472,6 +502,11 @@ async function requestGeminiResponse(selected, context) {
       const detail = payload?.error?.message || `HTTP ${response.status}`;
       responseText.textContent = `Gemini request failed: ${detail}`;
       responseText.classList.add("gemini-error");
+      if (response.status === 401) {
+        geminiAccessToken = null;
+        geminiTokenExpiresAt = 0;
+        updateGeminiStatus();
+      }
       return;
     }
     const answer = payload.candidates?.[0]?.content?.parts?.map(part => part.text || "").join("\n").trim();
@@ -523,59 +558,138 @@ async function analyzeSymptoms(event) {
 }
 
 function updateGeminiStatus() {
-  let connected = false;
-  let storageAvailable = true;
-  try {
-    connected = Boolean(sessionStorage.getItem(GEMINI_KEY_STORAGE));
-  } catch (error) {
-    console.error("Could not read the Gemini key from session storage.", error);
-    storageAvailable = false;
-  }
-  $("#gemini-settings-button").disabled = !storageAvailable;
-  $("#gemini-status").innerHTML = !storageAvailable
-    ? "Gemini storage unavailable"
-    : connected
-    ? '<span class="online-dot"></span> Gemini ready in this tab'
-    : '<span class="online-dot"></span> Local guide only';
+  const connected = Boolean(geminiAccessToken && Date.now() < geminiTokenExpiresAt);
+  $("#gemini-status").innerHTML = connected
+    ? '<span class="online-dot"></span> Google connected for this tab'
+    : googleConfig
+      ? '<span class="online-dot"></span> Local guide only'
+      : '<span class="online-dot"></span> Set up Google for Gemini';
+  $("#google-connect-button").textContent = connected ? "Sign out" : "Sign in with Google";
 }
 
 function openGeminiSettings() {
-  $("#gemini-api-key").value = "";
+  $("#google-client-id").value = googleConfig?.clientId || "";
+  $("#google-project-id").value = googleConfig?.projectId || "";
   $("#gemini-settings-feedback").textContent = "";
   if (typeof $("#gemini-dialog").showModal === "function") $("#gemini-dialog").showModal();
+  loadGoogleIdentity().then(() => {
+    $("#gemini-settings-feedback").textContent = "Google sign-in is ready. Save your setup, then sign in.";
+  }).catch(error => {
+    console.error("Google sign-in could not be loaded.", error);
+    $("#gemini-settings-feedback").textContent = "Could not load Google sign-in. Check your internet connection and try again.";
+  });
 }
 
-function saveGeminiKey(event) {
+function loadGoogleIdentity() {
+  if (window.google?.accounts?.oauth2) return Promise.resolve();
+  if (googleIdentityPromise) return googleIdentityPromise;
+  googleIdentityPromise = new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = "https://accounts.google.com/gsi/client";
+    script.async = true;
+    script.onload = () => {
+      if (window.google?.accounts?.oauth2) resolve();
+      else {
+        googleIdentityPromise = null;
+        reject(new Error("Google Identity Services did not initialize."));
+      }
+    };
+    script.onerror = () => {
+      googleIdentityPromise = null;
+      reject(new Error("Google Identity Services failed to load."));
+    };
+    document.head.append(script);
+  });
+  return googleIdentityPromise;
+}
+
+function saveGoogleConfig(event) {
   event.preventDefault();
-  const key = $("#gemini-api-key").value.trim();
-  if (!key) {
-    $("#gemini-settings-feedback").textContent = "Enter your Gemini API key.";
+  const config = {
+    clientId: $("#google-client-id").value.trim(),
+    projectId: $("#google-project-id").value.trim()
+  };
+  if (!isValidGoogleConfig(config)) {
+    $("#gemini-settings-feedback").textContent = "Enter a valid OAuth client ID and Google Cloud project ID.";
     return;
   }
   try {
-    sessionStorage.setItem(GEMINI_KEY_STORAGE, key);
+    localStorage.setItem(GEMINI_CONFIG_STORAGE, JSON.stringify(config));
   } catch (error) {
-    console.error("Could not save the Gemini key to session storage.", error);
-    $("#gemini-settings-feedback").textContent = "This browser blocked session storage, so the key could not be saved.";
+    console.error("Could not save Google Gemini settings.", error);
+    $("#gemini-settings-feedback").textContent = "Could not save Google setup in this browser.";
     return;
   }
+  if (geminiAccessToken && (config.clientId !== googleConfig?.clientId || config.projectId !== googleConfig?.projectId)) {
+    signOutFromGoogle();
+  }
+  googleConfig = config;
   $("#gemini-dialog").close();
   updateGeminiStatus();
-  showToast("Gemini key saved for this tab.");
+  showToast("Google Gemini setup saved. Sign in to connect.");
 }
 
-function clearGeminiKey() {
-  try {
-    sessionStorage.removeItem(GEMINI_KEY_STORAGE);
-  } catch (error) {
-    console.error("Could not clear the Gemini key from session storage.", error);
-    $("#gemini-settings-feedback").textContent = "This browser blocked session storage, so the key could not be cleared.";
+function signInWithGoogle() {
+  if (geminiAccessToken && Date.now() < geminiTokenExpiresAt) {
+    signOutFromGoogle();
     return;
   }
-  $("#gemini-api-key").value = "";
-  $("#gemini-dialog").close();
+  if (!googleConfig) {
+    openGeminiSettings();
+    $("#gemini-settings-feedback").textContent = "Set your OAuth client ID and Cloud project ID first.";
+    return;
+  }
+  if (!window.google?.accounts?.oauth2) {
+    loadGoogleIdentity().then(() => {
+      showToast("Google sign-in is ready. Click Sign in with Google again.");
+    }).catch(error => {
+      console.error("Google sign-in could not be loaded.", error);
+      showToast("Could not load Google sign-in. Check your internet connection.");
+    });
+    return;
+  }
+  try {
+    const tokenClient = window.google.accounts.oauth2.initTokenClient({
+      client_id: googleConfig.clientId,
+      scope: GEMINI_OAUTH_SCOPE,
+      include_granted_scopes: false,
+      callback: response => {
+        if (response.error || !response.access_token) {
+          showToast(`Google sign-in failed: ${response.error_description || response.error || "No access token returned."}`);
+          return;
+        }
+        geminiAccessToken = response.access_token;
+        geminiTokenExpiresAt = Date.now() + Math.max(0, Number(response.expires_in || 3600) - 60) * 1000;
+        updateGeminiStatus();
+        showToast("Google account connected for this tab.");
+      },
+      error_callback: error => {
+        console.error("Google authorization popup failed.", error);
+        showToast(`Google sign-in failed: ${error.message || error.type || "Popup could not be opened."}`);
+      }
+    });
+    tokenClient.requestAccessToken({ prompt: "select_account" });
+  } catch (error) {
+    console.error("Could not start Google sign-in.", error);
+    showToast("Could not start Google sign-in. Check your OAuth client settings.");
+  }
+}
+
+function signOutFromGoogle() {
+  const token = geminiAccessToken;
+  geminiAccessToken = null;
+  geminiTokenExpiresAt = 0;
   updateGeminiStatus();
-  showToast("Gemini key cleared.");
+  if (token && window.google?.accounts?.oauth2) {
+    try {
+      window.google.accounts.oauth2.revoke(token, response => {
+        if (response?.error) console.warn("Google token revocation was not confirmed.", response.error);
+      });
+    } catch (error) {
+      console.error("Could not revoke Google access.", error);
+    }
+  }
+  showToast("Signed out of Gemini for this tab.");
 }
 
 function handleSymptomPhoto(event) {
@@ -616,7 +730,18 @@ function initialize() {
   $("#header-date").textContent = new Date().toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
   $("#pretty-date").textContent = new Date().toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" });
   $("#entry-date").value = todayISO();
+  try {
+    if (sessionStorage.getItem(LEGACY_GEMINI_KEY_STORAGE)) {
+      sessionStorage.removeItem(LEGACY_GEMINI_KEY_STORAGE);
+      showToast("Removed the previous Gemini API key. Configure Google sign-in to continue.");
+    }
+  } catch (error) {
+    console.warn("Could not remove the previous Gemini API key.", error);
+  }
   updateGeminiStatus();
+  if (googleConfig) {
+    loadGoogleIdentity().catch(error => console.warn("Google sign-in could not be preloaded.", error));
+  }
   syncBatchSelects();
   renderAll();
 
@@ -641,9 +766,10 @@ function initialize() {
   });
   $("#symptom-form").addEventListener("submit", analyzeSymptoms);
   $("#gemini-settings-button").addEventListener("click", openGeminiSettings);
-  $("#gemini-form").addEventListener("submit", saveGeminiKey);
+  $("#gemini-form").addEventListener("submit", saveGoogleConfig);
   $("#close-gemini-dialog").addEventListener("click", () => $("#gemini-dialog").close());
-  $("#disconnect-gemini").addEventListener("click", clearGeminiKey);
+  $("#close-gemini-setup").addEventListener("click", () => $("#gemini-dialog").close());
+  $("#google-connect-button").addEventListener("click", signInWithGoogle);
   $("#symptom-photo").addEventListener("change", handleSymptomPhoto);
   $("#remove-photo").addEventListener("click", removeSymptomPhoto);
   $("#add-batch-button").addEventListener("click", () => {

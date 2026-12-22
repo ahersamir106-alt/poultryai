@@ -124,10 +124,10 @@
         </section>
 
         <section class="view" id="flock-assistant">
-          <div class="page-heading"><div><p class="eyebrow">LOCAL GUIDE · OPTIONAL GEMINI</p><h1>Flock assistant</h1><p class="page-subtitle">Get general observation guidance and, when connected, an additional Gemini response to discuss with a poultry veterinarian.</p></div><div class="assistant-connection"><span class="local-badge" id="gemini-status"><span class="online-dot"></span> Local guide only</span><button class="button button-outline" id="gemini-settings-button" type="button">Gemini settings</button></div></div>
+          <div class="page-heading"><div><p class="eyebrow">LOCAL GUIDE · GOOGLE GEMINI OPTIONAL</p><h1>Flock assistant</h1><p class="page-subtitle">Get general observation guidance and, when connected, an additional Gemini response to discuss with a poultry veterinarian.</p></div><div class="assistant-connection"><span class="local-badge" id="gemini-status"><span class="online-dot"></span> Set up Google for Gemini</span><button class="button button-outline" id="gemini-settings-button" type="button">Google Cloud setup</button><button class="button button-primary" id="google-connect-button" type="button">Sign in with Google</button></div></div>
           <div class="assistant-layout">
             <form class="panel symptom-form" id="symptom-form">
-              <div class="form-section-heading"><span class="section-number">✳</span><div><h2>What are you noticing?</h2><p>The local guide works offline. Gemini responses need an internet connection and your API key.</p></div></div>
+              <div class="form-section-heading"><span class="section-number">✳</span><div><h2>What are you noticing?</h2><p>The local guide works offline. Gemini responses need Google sign-in and an internet connection.</p></div></div>
               <div class="symptom-grid">
                 <label class="symptom-option"><input type="checkbox" name="symptoms" value="respiratory"><span class="symptom-check"></span><span><strong>Breathing changes</strong><small>Coughing, sneezing, gasping, nasal discharge</small></span></label>
                 <label class="symptom-option"><input type="checkbox" name="symptoms" value="digestive"><span class="symptom-check"></span><span><strong>Digestive changes</strong><small>Diarrhoea, unusual droppings, blood in droppings</small></span></label>
@@ -170,12 +170,14 @@
     </dialog>
     <dialog id="gemini-dialog" class="batch-dialog">
       <form id="gemini-form">
-        <div class="dialog-heading"><div><p class="eyebrow">OPTIONAL AI RESPONSE</p><h2>Connect Gemini</h2></div><button class="icon-button dialog-close" id="close-gemini-dialog" type="button" aria-label="Close">×</button></div>
-        <p class="gemini-dialog-copy">Use a Gemini API key from <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Google AI Studio</a>. This is not Google account sign-in.</p>
-        <label class="field"><span>Gemini API key</span><input id="gemini-api-key" type="password" autocomplete="off" placeholder="Paste your API key" required></label>
-        <p class="gemini-dialog-copy">The key is kept in this tab’s session storage and sent directly to Google to authenticate your requests. Because this app calls Google from your browser, the key can be inspected while in use. Use a restricted key and avoid shared devices. Clear it when finished.</p>
+        <div class="dialog-heading"><div><p class="eyebrow">OPTIONAL AI RESPONSE</p><h2>Google Cloud setup</h2></div><button class="icon-button dialog-close" id="close-gemini-dialog" type="button" aria-label="Close">×</button></div>
+        <p class="gemini-dialog-copy">For your own account, create a Google Cloud project with the Generative Language API enabled. Create a Web application OAuth client and add this site’s origin to its allowed JavaScript origins. Configure the OAuth consent screen for <code>https://www.googleapis.com/auth/generative-language.retriever</code> and add your account as a test user if the app is in testing.</p>
+        <label class="field"><span>OAuth web client ID</span><input id="google-client-id" type="text" autocomplete="off" placeholder="1234567890-abc.apps.googleusercontent.com" required></label>
+        <label class="field"><span>Google Cloud project ID</span><input id="google-project-id" type="text" autocomplete="off" placeholder="your-google-cloud-project" required></label>
+        <p class="gemini-dialog-copy">The project ID selects your quota/billing project. The signed-in Google account needs permission to use that project (typically Service Usage Consumer). Google access tokens are held in memory only and expire; this app does not save passwords or tokens.</p>
+        <p class="gemini-dialog-copy"><a href="https://console.cloud.google.com/auth/clients" target="_blank" rel="noopener noreferrer">Create OAuth client</a> · <a href="https://console.cloud.google.com/apis/library/generativelanguage.googleapis.com" target="_blank" rel="noopener noreferrer">Enable Generative Language API</a> · <a href="https://ai.google.dev/gemini-api/docs/oauth" target="_blank" rel="noopener noreferrer">Gemini OAuth guide</a></p>
         <p class="form-feedback gemini-settings-feedback" id="gemini-settings-feedback" role="status"></p>
-        <div class="gemini-dialog-actions"><button class="button button-outline danger-text-button" id="disconnect-gemini" type="button">Clear key</button><button class="button button-primary" type="submit">Save key</button></div>
+        <div class="gemini-dialog-actions"><button class="button button-outline" id="close-gemini-setup" type="button">Cancel</button><button class="button button-primary" type="submit">Save Google setup</button></div>
       </form>
     </dialog>
     <script src="app.js" defer></script>
