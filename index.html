@@ -52,6 +52,7 @@
             <label for="active-batch">Active batch</label>
             <select id="active-batch" aria-label="Select active batch"></select>
             <button class="text-button" id="add-batch-button">＋ Add batch</button>
+            <button class="text-button danger-text-button" id="delete-batch-button" type="button" disabled>Delete batch</button>
             <span class="batch-status"><span class="status-dot"></span> In progress</span>
           </div>
 
@@ -62,7 +63,7 @@
             <article class="stat-card"><div class="stat-top"><span class="stat-label">TOTAL FEED</span><span class="stat-icon yellow">◉</span></div><div class="stat-value"><span id="stat-total-feed">—</span><small> kg</small></div><div class="stat-foot"><span class="stat-hint">All recorded entries</span></div></article>
             <article class="stat-card"><div class="stat-top"><span class="stat-label">TOTAL MORTALITY</span><span class="stat-icon rose">＋</span></div><div class="stat-value" id="stat-total-mortality">—</div><div class="stat-foot"><span class="stat-hint">All recorded losses</span></div></article>
             <article class="stat-card"><div class="stat-top"><span class="stat-label">TOTAL BATCH WEIGHT</span><span class="stat-icon mint">↗</span></div><div class="stat-value"><span id="stat-batch-weight">—</span><small> kg</small></div><div class="stat-foot"><span class="stat-hint">Live birds × average weight</span></div></article>
-            <article class="stat-card"><div class="stat-top"><span class="stat-label">FEED EFFICIENCY</span><span class="stat-icon blue">⌁</span></div><div class="stat-value" id="stat-feed-efficiency">—</div><div class="stat-foot"><span class="stat-hint">Live biomass ÷ all recorded feed</span></div></article>
+            <article class="stat-card"><div class="stat-top"><span class="stat-label">FEED CONVERSION RATIO (FCR)</span><span class="stat-icon blue">⌁</span></div><div class="stat-value" id="stat-feed-efficiency">—</div><div class="stat-foot"><span class="stat-hint">Total feed ÷ live body weight</span></div></article>
           </div>
 
           <div class="dashboard-grid">
@@ -100,11 +101,11 @@
                 <label class="field full-field"><span>Medicine given <small>optional</small></span><input type="text" id="entry-medicine" maxlength="160" placeholder="Product name or treatment notes"></label>
                 <label class="field full-field"><span>Notes <small>optional</small></span><textarea id="entry-notes" maxlength="500" rows="3" placeholder="Anything unusual? Behaviour, symptoms, feed changes…"></textarea></label>
               </div>
-              <div class="form-actions"><span class="form-feedback" id="entry-feedback" role="status"></span><button class="button button-primary" type="submit">Save daily entry <span>→</span></button></div>
+              <div class="form-actions"><span class="form-feedback" id="entry-feedback" role="status"></span><button class="button button-outline" id="cancel-edit-entry" type="button" hidden>Cancel edit</button><button class="button button-primary" type="submit"><span id="entry-submit-label">Save daily entry</span><span>→</span></button></div>
             </form>
             <aside class="entry-aside">
               <article class="panel tip-card"><span class="tip-mark">✳</span><p class="eyebrow">WHY IT MATTERS</p><h3>Small observations, better decisions.</h3><p>Consistent daily records help you notice shifts in feed, water, weight, or mortality sooner.</p></article>
-              <article class="panel efficiency-card"><span class="stat-icon blue">⌁</span><h3>Feed efficiency, automatically</h3><p>Live birds × average body weight ÷ total feed consumed. Feed is converted to kilograms before calculating.</p><div class="efficiency-mini"><span>Current estimate</span><strong id="entry-efficiency-preview">—</strong></div><small>Calculated for the selected batch using all recorded entries.</small></article>
+              <article class="panel efficiency-card"><span class="stat-icon blue">⌁</span><h3>Feed conversion ratio (FCR)</h3><p>Total feed consumed ÷ live body weight. Feed and body weight are both measured in kilograms.</p><div class="efficiency-mini"><span>Current estimate</span><strong id="entry-efficiency-preview">—</strong></div><small>Calculated for the selected batch using all recorded entries.</small></article>
             </aside>
           </div>
         </section>
@@ -115,11 +116,11 @@
           <div class="report-stats">
             <article class="panel report-stat"><span>Total feed</span><strong id="report-feed">—</strong><small>kg recorded</small></article>
             <article class="panel report-stat"><span>Current average weight</span><strong id="report-weight">—</strong><small>grams per bird</small></article>
-            <article class="panel report-stat"><span>Feed efficiency</span><strong id="report-feed-efficiency">—</strong><small>live biomass ÷ total recorded feed</small></article>
+            <article class="panel report-stat"><span>Feed conversion ratio (FCR)</span><strong id="report-feed-efficiency">—</strong><small>total feed ÷ live body weight</small></article>
             <article class="panel report-stat"><span>Mortality</span><strong id="report-mortality">—</strong><small>birds recorded lost</small></article>
           </div>
-          <article class="panel report-table-panel"><div class="panel-heading"><div><h2>Daily history</h2><p>Records for the selected batch</p></div></div><div class="table-wrap"><table><thead><tr><th>DATE</th><th>FEED (KG)</th><th>WATER (L)</th><th>MORTALITY</th><th>AVG. WEIGHT (G)</th><th>MEDICINE / NOTES</th></tr></thead><tbody id="report-entries"></tbody></table><div class="table-empty" id="report-empty">No records for this batch yet.</div></div></article>
-          <p class="report-disclaimer">Feed efficiency = live birds × average body weight (kg) ÷ cumulative feed consumed (kg) across all recorded batch entries. This is the formula requested for this farm; it is the inverse of conventional feed conversion ratio (FCR).</p>
+          <article class="panel report-table-panel"><div class="panel-heading"><div><h2>Daily history</h2><p>Records for the selected batch</p></div></div><div class="table-wrap"><table><thead><tr><th>DATE</th><th>FEED (KG)</th><th>WATER (L)</th><th>MORTALITY</th><th>AVG. WEIGHT (G)</th><th>MEDICINE / NOTES</th><th>ACTIONS</th></tr></thead><tbody id="report-entries"></tbody></table><div class="table-empty" id="report-empty">No records for this batch yet.</div></div></article>
+          <p class="report-disclaimer">FCR = cumulative feed consumed (kg) ÷ current live body weight (kg). Current live body weight is live birds × latest average weight.</p>
         </section>
 
         <section class="view" id="flock-assistant">

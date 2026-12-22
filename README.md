@@ -4,9 +4,9 @@ Flockwise is a responsive, installable poultry-farm dashboard. It runs in a web 
 
 ## Features
 
-- Dashboard for live birds, average and total batch weight, today's and cumulative feed, mortality, and feed efficiency.
+- Dashboard for live birds, average and total batch weight, today's and cumulative feed, mortality, and feed conversion ratio (FCR).
 - Daily batch records for feed, water, mortality, average weight, medicine notes, and observations.
-- Batch history, summary metrics, and CSV export.
+- Editable batch history, batch deletion, summary metrics, and CSV export.
 - Offline symptom guidance with possible causes and practical next steps.
 - Local photo preview to document a concern and share it with a veterinarian. Photos are not analyzed or uploaded.
 - Installable PWA with offline app shell.
@@ -30,7 +30,7 @@ Farm records are stored in browser storage on each device and are not uploaded o
 
 The symptom checker is educational, not a diagnosis or prescription. It does not recommend medicines or doses. Contact a licensed poultry veterinarian for diagnosis and treatment, especially for sudden or increasing deaths.
 
-Feed efficiency is calculated as live birds × average body weight (kg) ÷ cumulative feed consumed (kg) across all recorded batch entries. This is the farm-requested metric and is the inverse of conventional FCR.
+FCR is calculated as cumulative feed consumed (kg) ÷ current live body weight (kg). Current live body weight is the live bird count multiplied by the latest average weight, converted to kilograms.
 
 ## Photo-model status
 
