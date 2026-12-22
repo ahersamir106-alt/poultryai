@@ -27,6 +27,7 @@
           <a class="nav-link active" href="#dashboard" data-view="dashboard"><span>◫</span> Dashboard</a>
           <a class="nav-link" href="#daily-entry" data-view="daily-entry"><span>＋</span> Daily entry</a>
           <a class="nav-link" href="#reports" data-view="reports"><span>▤</span> Batch reports</a>
+          <a class="nav-link" href="#batches" data-view="batches"><span>▦</span> Batch management</a>
         </nav>
         <div class="sidebar-bottom">
           <div class="offline-card"><span class="online-dot"></span><span><strong>Stored on this device</strong><small>Your records stay private</small></span></div>
@@ -44,14 +45,11 @@
         <section class="view active-view" id="dashboard">
           <div class="page-heading">
             <div><p class="eyebrow"><span id="weekday"></span>, <span id="pretty-date"></span></p><h1>Good morning, farmer <span class="wave">✳</span></h1><p class="page-subtitle">Here’s how your flock is doing today.</p></div>
-            <button class="button button-outline" id="install-button" hidden>⇩ Install app</button>
           </div>
 
           <div class="batch-toolbar">
             <label for="active-batch">Active batch</label>
             <select id="active-batch" aria-label="Select active batch"></select>
-            <button class="text-button" id="add-batch-button">＋ Add batch</button>
-            <button class="text-button danger-text-button" id="delete-batch-button" type="button" disabled>Delete batch</button>
             <span class="batch-status"><span class="status-dot"></span> In progress</span>
           </div>
 
@@ -59,7 +57,7 @@
             <article class="stat-card"><div class="stat-top"><span class="stat-label">LIVE BIRDS</span><span class="stat-icon mint">♧</span></div><div class="stat-value" id="stat-birds">—</div><div class="stat-foot"><span class="stat-hint">Currently in selected batch</span></div></article>
             <article class="stat-card"><div class="stat-top"><span class="stat-label">AVG. WEIGHT</span><span class="stat-icon lilac">↗</span></div><div class="stat-value"><span id="stat-weight">—</span><small> g</small></div><div class="stat-foot"><span class="stat-hint" id="weight-change">Current batch average</span></div></article>
             <article class="stat-card"><div class="stat-top"><span class="stat-label">TOTAL FEED</span><span class="stat-icon yellow">◉</span></div><div class="stat-value"><span id="stat-total-feed">—</span><small> kg</small></div><div class="stat-foot"><span class="stat-hint" id="stat-total-feed-bags">All recorded entries</span></div></article>
-            <article class="stat-card"><div class="stat-top"><span class="stat-label">TOTAL MORTALITY</span><span class="stat-icon rose">＋</span></div><div class="stat-value" id="stat-total-mortality">—</div><div class="stat-foot"><span class="stat-hint">All recorded losses</span></div></article>
+            <article class="stat-card"><div class="stat-top"><span class="stat-label">TOTAL MORTALITY</span><span class="stat-icon rose">＋</span></div><div class="stat-value" id="stat-total-mortality">—</div><div class="stat-foot"><span class="stat-hint" id="stat-mortality-rate">All recorded losses</span></div></article>
             <article class="stat-card"><div class="stat-top"><span class="stat-label">TOTAL BATCH WEIGHT</span><span class="stat-icon mint">↗</span></div><div class="stat-value"><span id="stat-batch-weight">—</span><small> kg</small></div><div class="stat-foot"><span class="stat-hint">Live birds × average weight</span></div></article>
             <article class="stat-card"><div class="stat-top"><span class="stat-label">FEED CONVERSION RATIO (FCR)</span><span class="stat-icon blue">⌁</span></div><div class="stat-value" id="stat-feed-efficiency">—</div><div class="stat-foot"><span class="stat-hint">Total feed ÷ live body weight</span></div></article>
           </div>
@@ -81,6 +79,25 @@
             </article>
           </div>
           <article class="panel recent-panel"><div class="panel-heading"><div><h2>Recent entries</h2><p>Your latest flock records</p></div><button class="text-button" data-go="reports">View reports →</button></div><div class="table-wrap"><table><thead><tr><th>DATE</th><th>BATCH</th><th>FEED</th><th>WATER</th><th>MORTALITY</th><th>AVG. WEIGHT</th></tr></thead><tbody id="recent-entries"></tbody></table><div class="table-empty" id="entries-empty">No entries yet. Add your first daily record to get started.</div></div></article>
+        </section>
+
+        <section class="view" id="batches">
+          <div class="page-heading"><div><p class="eyebrow">FLOCK SETUP</p><h1>Batch management</h1><p class="page-subtitle">Create batches and manage your flock records.</p></div></div>
+          <article class="panel batch-management-panel">
+            <div class="panel-heading"><div><h2>Manage batches</h2><p>Select a batch to review or delete it.</p></div></div>
+            <div class="batch-management-toolbar">
+              <label for="manage-batch">Batch</label>
+              <select id="manage-batch" aria-label="Select batch to manage"></select>
+              <button class="button button-primary" id="add-batch-button" type="button">＋ Add batch</button>
+              <button class="button button-outline danger-text-button" id="delete-batch-button" type="button" disabled>Delete batch</button>
+            </div>
+            <div class="batch-details">
+              <div><span>Batch name</span><strong id="manage-batch-name">—</strong></div>
+              <div><span>Starting birds</span><strong id="manage-batch-birds">—</strong></div>
+              <div><span>Starting average weight</span><strong id="manage-batch-weight">—</strong></div>
+              <div><span>Feed bag weight</span><strong id="manage-batch-bag-weight">—</strong></div>
+            </div>
+          </article>
         </section>
 
         <section class="view" id="daily-entry">
@@ -113,7 +130,7 @@
             <article class="panel report-stat"><span>Total feed</span><strong id="report-feed">—</strong><small>bags and kg recorded</small></article>
             <article class="panel report-stat"><span>Current average weight</span><strong id="report-weight">—</strong><small>grams per bird</small></article>
             <article class="panel report-stat"><span>Feed conversion ratio (FCR)</span><strong id="report-feed-efficiency">—</strong><small>total feed ÷ live body weight</small></article>
-            <article class="panel report-stat"><span>Mortality</span><strong id="report-mortality">—</strong><small>birds recorded lost</small></article>
+            <article class="panel report-stat"><span>Mortality</span><strong id="report-mortality">—</strong><small id="report-mortality-rate">birds recorded lost</small></article>
           </div>
           <article class="panel report-table-panel"><div class="panel-heading"><div><h2>Daily history</h2><p>Records for the selected batch</p></div></div><div class="table-wrap"><table><thead><tr><th>DATE</th><th>FEED (BAGS / KG)</th><th>WATER (L)</th><th>MORTALITY</th><th>AVG. WEIGHT (G)</th><th>MEDICINE / NOTES</th><th>ACTIONS</th></tr></thead><tbody id="report-entries"></tbody></table><div class="table-empty" id="report-empty">No records for this batch yet.</div></div></article>
           <p class="report-disclaimer">FCR = cumulative feed consumed (kg) ÷ current live body weight (kg). Current live body weight is live birds × latest average weight.</p>

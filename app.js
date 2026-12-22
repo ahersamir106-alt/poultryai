@@ -38,7 +38,6 @@ function saveData(data) {
 
 let data = loadData();
 let activeView = "dashboard";
-let deferredInstallPrompt = null;
 let editingEntryId = null;
 let bagWeightBatchId = null;
 
@@ -56,6 +55,7 @@ function batchEntries(batchId) {
 function getBatchStats(batch) {
   const entries = batchEntries(batch.id);
   const mortality = entries.reduce((sum, entry) => sum + Number(entry.mortality || 0), 0);
+  const startingBirds = Number(batch.birds);
   const liveBirds = Math.max(0, Number(batch.birds) - mortality);
   const totalFeed = entries.reduce((sum, entry) => sum + Number(entry.feed || 0), 0);
   const latest = entries[entries.length - 1];
@@ -64,7 +64,8 @@ function getBatchStats(batch) {
   const bagCounts = Number(batch.bagWeightKg) > 0 ? entries.map(entry => entryBagCount(entry, batch)) : [];
   const totalBags = bagCounts.length ? bagCounts.reduce((sum, bags) => sum + bags, 0) : null;
   return {
-    entries, mortality, liveBirds, totalFeed, latest, currentWeight,
+    entries, mortality, mortalityPercent: startingBirds > 0 ? mortality / startingBirds * 100 : null,
+    liveBirds, totalFeed, latest, currentWeight,
     batchWeightKg: liveBiomassKg, totalBags,
     feedEfficiency: liveBiomassKg > 0 ? totalFeed / liveBiomassKg : null
   };
@@ -77,6 +78,12 @@ function entryBagCount(entry, batch) {
 
 function activeBatch() {
   return data.batches.find(batch => batch.id === $("#active-batch").value) || data.batches[0];
+}
+
+function formatMortalityPercent(stats) {
+  return stats?.mortalityPercent === null || stats?.mortalityPercent === undefined
+    ? "Starting bird count unavailable"
+    : `${stats.mortalityPercent.toFixed(2)}% of starting birds`;
 }
 
 function prettyDate(date) {
@@ -95,14 +102,16 @@ function setSelectOptions(select, selectedId) {
 
 function syncBatchSelects(preferredId) {
   const previous = preferredId || $("#active-batch").value || data.batches[0]?.id;
-  ["#active-batch", "#entry-batch", "#report-batch"].forEach(selector => setSelectOptions($(selector), previous));
+  ["#active-batch", "#manage-batch", "#entry-batch", "#report-batch"].forEach(selector => setSelectOptions($(selector), previous));
   if (!data.batches.length) {
     $("#active-batch").disabled = true;
+    $("#manage-batch").disabled = true;
     $("#entry-batch").disabled = true;
     $("#report-batch").disabled = true;
     $("#delete-batch-button").disabled = true;
   } else {
     $("#active-batch").disabled = false;
+    $("#manage-batch").disabled = false;
     $("#entry-batch").disabled = false;
     $("#report-batch").disabled = false;
     $("#delete-batch-button").disabled = false;
@@ -125,6 +134,7 @@ function renderDashboard() {
       ? `${stats.totalBags.toLocaleString(undefined, { maximumFractionDigits: 2 })} bags consumed`
       : "Set bag weight to calculate bags";
   $("#stat-total-mortality").textContent = stats ? stats.mortality.toLocaleString() : "—";
+  $("#stat-mortality-rate").textContent = stats ? formatMortalityPercent(stats) : "All recorded losses";
   $("#stat-batch-weight").textContent = stats ? stats.batchWeightKg.toLocaleString(undefined, { maximumFractionDigits: 1 }) : "—";
   $("#stat-feed-efficiency").textContent = stats && stats.feedEfficiency !== null ? stats.feedEfficiency.toFixed(2) : "—";
   $("#weight-change").textContent = stats?.latest ? `Last recorded ${prettyDate(stats.latest.date)}` : "Current batch average";
@@ -246,6 +256,7 @@ function renderReports() {
   $("#report-weight").textContent = stats?.latest ? Number(stats.currentWeight).toLocaleString() : "—";
   $("#report-feed-efficiency").textContent = stats && stats.feedEfficiency !== null ? stats.feedEfficiency.toFixed(2) : "—";
   $("#report-mortality").textContent = stats ? stats.mortality.toLocaleString() : "—";
+  $("#report-mortality-rate").textContent = stats ? formatMortalityPercent(stats) : "birds recorded lost";
   $("#report-count").textContent = `${stats?.entries.length || 0} ${stats?.entries.length === 1 ? "entry" : "entries"}`;
   $("#report-entries").innerHTML = (stats?.entries || []).slice().reverse().map(entry => {
     const bags = entryBagCount(entry, batch);
@@ -260,7 +271,16 @@ function renderReports() {
 function renderAll(preferredBatch) {
   syncBatchSelects(preferredBatch);
   renderDashboard();
+  renderBatchManagement();
   renderReports();
+}
+
+function renderBatchManagement() {
+  const batch = data.batches.find(item => item.id === $("#manage-batch").value);
+  $("#manage-batch-name").textContent = batch?.name || "No batch created";
+  $("#manage-batch-birds").textContent = batch ? Number(batch.birds).toLocaleString() : "—";
+  $("#manage-batch-weight").textContent = batch ? `${Number(batch.startWeight).toLocaleString()} g` : "—";
+  $("#manage-batch-bag-weight").textContent = Number(batch?.bagWeightKg) > 0 ? `${Number(batch.bagWeightKg).toLocaleString()} kg` : "Not set";
 }
 
 function navigate(viewId) {
@@ -268,11 +288,12 @@ function navigate(viewId) {
   activeView = viewId;
   $$(".view").forEach(view => view.classList.toggle("active-view", view.id === viewId));
   $$(".nav-link").forEach(link => link.classList.toggle("active", link.dataset.view === viewId));
-  const labels = { dashboard: "Overview", "daily-entry": "Daily entry", reports: "Batch reports" };
+  const labels = { dashboard: "Overview", "daily-entry": "Daily entry", reports: "Batch reports", batches: "Batch management" };
   $("#current-section").textContent = labels[viewId] || "Overview";
   $("#sidebar").classList.remove("open");
   history.replaceState(null, "", `#${viewId}`);
   if (viewId === "reports") renderReports();
+  if (viewId === "batches") renderBatchManagement();
   if (viewId === "dashboard") renderDashboard();
 }
 
@@ -369,7 +390,7 @@ function cancelEditingEntry() {
 }
 
 function deleteSelectedBatch() {
-  const batch = data.batches.find(item => item.id === $("#active-batch").value);
+  const batch = data.batches.find(item => item.id === $("#manage-batch").value);
   if (!batch) return;
   const entryCount = data.entries.filter(entry => entry.batchId === batch.id).length;
   const recordText = entryCount === 1 ? "1 daily entry" : `${entryCount} daily entries`;
@@ -499,6 +520,7 @@ function initialize() {
     if (go) navigate(go.dataset.go);
   });
   $("#active-batch").addEventListener("change", () => renderAll($("#active-batch").value));
+  $("#manage-batch").addEventListener("change", () => renderAll($("#manage-batch").value));
   $("#entry-batch").addEventListener("change", () => {
     updateFeedConversionHint();
     updateFeedEfficiencyPreview();
@@ -539,18 +561,5 @@ function initialize() {
     navigator.serviceWorker.register("./service-worker.js").catch(error => console.warn("Offline support could not be enabled.", error));
   }
 }
-
-window.addEventListener("beforeinstallprompt", event => {
-  event.preventDefault();
-  deferredInstallPrompt = event;
-  $("#install-button").hidden = false;
-});
-$("#install-button").addEventListener("click", async () => {
-  if (!deferredInstallPrompt) return;
-  deferredInstallPrompt.prompt();
-  await deferredInstallPrompt.userChoice;
-  deferredInstallPrompt = null;
-  $("#install-button").hidden = true;
-});
 
 initialize();

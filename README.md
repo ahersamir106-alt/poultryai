@@ -4,10 +4,10 @@ Flockwise is a responsive, installable poultry-farm dashboard. It runs in a web 
 
 ## Features
 
-- Dashboard for live birds, average and total batch weight, cumulative feed and bag count, mortality, and feed conversion ratio (FCR).
+- Dashboard for live birds, average and total batch weight, cumulative feed and bag count, mortality count and mortality percentage, and feed conversion ratio (FCR).
 - Batch setup includes starting birds, starting average weight, and feed bag weight.
 - Daily batch records take feed consumption in bags and calculate the equivalent kilograms automatically, alongside water, mortality, average weight, medicine, and notes.
-- Editable batch history, batch deletion, summary metrics, and CSV export.
+- A dedicated batch-management tab for creating and deleting batches, editable batch history, summary metrics, and CSV export.
 - Installable PWA with offline app shell.
 
 ## Run locally
@@ -28,3 +28,5 @@ GitHub Pages hosts static files for free. A custom domain is optional.
 Farm records are stored in browser storage on each device and are not uploaded or synchronized between devices. Export CSV backups regularly. Daily feed quantities are entered as bags and converted to kilograms using the selected batch's bag weight. For older batches without a bag weight, select a batch and set its bag weight in the daily-entry form before recording feed; existing kilogram records are preserved and displayed as equivalent bags.
 
 FCR is calculated as cumulative feed consumed (kg) ÷ current live body weight (kg). Current live body weight is the live bird count multiplied by the latest average weight, converted to kilograms.
+
+Mortality percentage is cumulative recorded mortality divided by the batch's starting bird count, shown on the dashboard and batch report.
