@@ -27,7 +27,6 @@
           <a class="nav-link active" href="#dashboard" data-view="dashboard"><span>◫</span> Dashboard</a>
           <a class="nav-link" href="#daily-entry" data-view="daily-entry"><span>＋</span> Daily entry</a>
           <a class="nav-link" href="#reports" data-view="reports"><span>▤</span> Batch reports</a>
-          <a class="nav-link" href="#flock-assistant" data-view="flock-assistant"><span>✳</span> Flock assistant <span class="nav-tag">AI</span></a>
         </nav>
         <div class="sidebar-bottom">
           <div class="offline-card"><span class="online-dot"></span><span><strong>Stored on this device</strong><small>Your records stay private</small></span></div>
@@ -59,8 +58,7 @@
           <div class="stats-grid">
             <article class="stat-card"><div class="stat-top"><span class="stat-label">LIVE BIRDS</span><span class="stat-icon mint">♧</span></div><div class="stat-value" id="stat-birds">—</div><div class="stat-foot"><span class="stat-hint">Currently in selected batch</span></div></article>
             <article class="stat-card"><div class="stat-top"><span class="stat-label">AVG. WEIGHT</span><span class="stat-icon lilac">↗</span></div><div class="stat-value"><span id="stat-weight">—</span><small> g</small></div><div class="stat-foot"><span class="stat-hint" id="weight-change">Current batch average</span></div></article>
-            <article class="stat-card"><div class="stat-top"><span class="stat-label">FEED TODAY</span><span class="stat-icon yellow">◉</span></div><div class="stat-value"><span id="stat-feed">—</span><small> kg</small></div><div class="stat-foot"><span class="stat-hint">Recorded for selected batch</span></div></article>
-            <article class="stat-card"><div class="stat-top"><span class="stat-label">TOTAL FEED</span><span class="stat-icon yellow">◉</span></div><div class="stat-value"><span id="stat-total-feed">—</span><small> kg</small></div><div class="stat-foot"><span class="stat-hint">All recorded entries</span></div></article>
+            <article class="stat-card"><div class="stat-top"><span class="stat-label">TOTAL FEED</span><span class="stat-icon yellow">◉</span></div><div class="stat-value"><span id="stat-total-feed">—</span><small> kg</small></div><div class="stat-foot"><span class="stat-hint" id="stat-total-feed-bags">All recorded entries</span></div></article>
             <article class="stat-card"><div class="stat-top"><span class="stat-label">TOTAL MORTALITY</span><span class="stat-icon rose">＋</span></div><div class="stat-value" id="stat-total-mortality">—</div><div class="stat-foot"><span class="stat-hint">All recorded losses</span></div></article>
             <article class="stat-card"><div class="stat-top"><span class="stat-label">TOTAL BATCH WEIGHT</span><span class="stat-icon mint">↗</span></div><div class="stat-value"><span id="stat-batch-weight">—</span><small> kg</small></div><div class="stat-foot"><span class="stat-hint">Live birds × average weight</span></div></article>
             <article class="stat-card"><div class="stat-top"><span class="stat-label">FEED CONVERSION RATIO (FCR)</span><span class="stat-icon blue">⌁</span></div><div class="stat-value" id="stat-feed-efficiency">—</div><div class="stat-foot"><span class="stat-hint">Total feed ÷ live body weight</span></div></article>
@@ -75,7 +73,6 @@
             <article class="panel today-panel">
               <div class="panel-heading"><div><h2>Today at a glance</h2><p id="today-summary">Daily records for your flock</p></div><span class="today-mark">✳</span></div>
               <div class="today-list">
-                <div><span class="today-icon feed-icon">◉</span><span class="today-name">Feed consumed</span><strong id="today-feed">—</strong></div>
                 <div><span class="today-icon water-icon">◒</span><span class="today-name">Water consumed</span><strong id="today-water">—</strong></div>
                 <div><span class="today-icon mortality-icon">＋</span><span class="today-name">Mortality</span><strong id="today-mortality">—</strong></div>
                 <div><span class="today-icon medicine-icon">✚</span><span class="today-name">Medicine / notes</span><strong id="today-medicine">—</strong></div>
@@ -94,7 +91,7 @@
               <div class="form-grid">
                 <label class="field"><span>Date</span><input type="date" id="entry-date" required></label>
                 <label class="field"><span>Batch</span><select id="entry-batch" required></select></label>
-                <label class="field"><span>Feed consumed <small>kilograms</small></span><div class="input-unit"><input type="number" id="entry-feed" min="0" step="0.1" placeholder="0.0" required><span>kg</span></div></label>
+                <label class="field"><span>Feed consumed <small>bags</small></span><div class="input-unit"><input type="number" id="entry-feed" min="0" step="0.000001" placeholder="0" required><span>bags</span></div><small class="feed-conversion-hint" id="feed-conversion-hint"></small><button class="text-button feed-weight-button" id="set-entry-bag-weight" type="button" hidden>Set bag weight for this batch</button></label>
                 <label class="field"><span>Water consumed <small>litres</small></span><div class="input-unit"><input type="number" id="entry-water" min="0" step="0.1" placeholder="0.0" required><span>L</span></div></label>
                 <label class="field"><span>Mortality <small>birds lost today</small></span><div class="input-unit"><input type="number" id="entry-mortality" min="0" step="1" value="0" required><span>birds</span></div></label>
                 <label class="field"><span>Average weight <small>sample average</small></span><div class="input-unit"><input type="number" id="entry-weight" min="0" step="1" placeholder="e.g. 850" required><span>g</span></div></label>
@@ -104,7 +101,6 @@
               <div class="form-actions"><span class="form-feedback" id="entry-feedback" role="status"></span><button class="button button-outline" id="cancel-edit-entry" type="button" hidden>Cancel edit</button><button class="button button-primary" type="submit"><span id="entry-submit-label">Save daily entry</span><span>→</span></button></div>
             </form>
             <aside class="entry-aside">
-              <article class="panel tip-card"><span class="tip-mark">✳</span><p class="eyebrow">WHY IT MATTERS</p><h3>Small observations, better decisions.</h3><p>Consistent daily records help you notice shifts in feed, water, weight, or mortality sooner.</p></article>
               <article class="panel efficiency-card"><span class="stat-icon blue">⌁</span><h3>Feed conversion ratio (FCR)</h3><p>Total feed consumed ÷ live body weight. Feed and body weight are both measured in kilograms.</p><div class="efficiency-mini"><span>Current estimate</span><strong id="entry-efficiency-preview">—</strong></div><small>Calculated for the selected batch using all recorded entries.</small></article>
             </aside>
           </div>
@@ -114,45 +110,13 @@
           <div class="page-heading"><div><p class="eyebrow">BATCH PERFORMANCE</p><h1>Batch reports</h1><p class="page-subtitle">Review daily records and estimated feed conversion.</p></div><button class="button button-outline" id="export-report">⇧ Export CSV</button></div>
           <div class="report-filters panel"><label for="report-batch">Batch</label><select id="report-batch"></select><span class="report-count" id="report-count"></span></div>
           <div class="report-stats">
-            <article class="panel report-stat"><span>Total feed</span><strong id="report-feed">—</strong><small>kg recorded</small></article>
+            <article class="panel report-stat"><span>Total feed</span><strong id="report-feed">—</strong><small>bags and kg recorded</small></article>
             <article class="panel report-stat"><span>Current average weight</span><strong id="report-weight">—</strong><small>grams per bird</small></article>
             <article class="panel report-stat"><span>Feed conversion ratio (FCR)</span><strong id="report-feed-efficiency">—</strong><small>total feed ÷ live body weight</small></article>
             <article class="panel report-stat"><span>Mortality</span><strong id="report-mortality">—</strong><small>birds recorded lost</small></article>
           </div>
-          <article class="panel report-table-panel"><div class="panel-heading"><div><h2>Daily history</h2><p>Records for the selected batch</p></div></div><div class="table-wrap"><table><thead><tr><th>DATE</th><th>FEED (KG)</th><th>WATER (L)</th><th>MORTALITY</th><th>AVG. WEIGHT (G)</th><th>MEDICINE / NOTES</th><th>ACTIONS</th></tr></thead><tbody id="report-entries"></tbody></table><div class="table-empty" id="report-empty">No records for this batch yet.</div></div></article>
+          <article class="panel report-table-panel"><div class="panel-heading"><div><h2>Daily history</h2><p>Records for the selected batch</p></div></div><div class="table-wrap"><table><thead><tr><th>DATE</th><th>FEED (BAGS / KG)</th><th>WATER (L)</th><th>MORTALITY</th><th>AVG. WEIGHT (G)</th><th>MEDICINE / NOTES</th><th>ACTIONS</th></tr></thead><tbody id="report-entries"></tbody></table><div class="table-empty" id="report-empty">No records for this batch yet.</div></div></article>
           <p class="report-disclaimer">FCR = cumulative feed consumed (kg) ÷ current live body weight (kg). Current live body weight is live birds × latest average weight.</p>
-        </section>
-
-        <section class="view" id="flock-assistant">
-          <div class="page-heading"><div><p class="eyebrow">LOCAL GUIDE · GOOGLE GEMINI OPTIONAL</p><h1>Flock assistant</h1><p class="page-subtitle">Get general observation guidance and, when connected, an additional Gemini response to discuss with a poultry veterinarian.</p></div><div class="assistant-connection"><span class="local-badge" id="gemini-status"><span class="online-dot"></span> Set up Google for Gemini</span><button class="button button-outline" id="gemini-settings-button" type="button">Google Cloud setup</button><button class="button button-primary" id="google-connect-button" type="button">Sign in with Google</button></div></div>
-          <div class="assistant-layout">
-            <form class="panel symptom-form" id="symptom-form">
-              <div class="form-section-heading"><span class="section-number">✳</span><div><h2>What are you noticing?</h2><p>The local guide works offline. Gemini responses need Google sign-in and an internet connection.</p></div></div>
-              <div class="symptom-grid">
-                <label class="symptom-option"><input type="checkbox" name="symptoms" value="respiratory"><span class="symptom-check"></span><span><strong>Breathing changes</strong><small>Coughing, sneezing, gasping, nasal discharge</small></span></label>
-                <label class="symptom-option"><input type="checkbox" name="symptoms" value="digestive"><span class="symptom-check"></span><span><strong>Digestive changes</strong><small>Diarrhoea, unusual droppings, blood in droppings</small></span></label>
-                <label class="symptom-option"><input type="checkbox" name="symptoms" value="neurological"><span class="symptom-check"></span><span><strong>Nervous system signs</strong><small>Tremors, twisted neck, paralysis, loss of balance</small></span></label>
-                <label class="symptom-option"><input type="checkbox" name="symptoms" value="lethargy"><span class="symptom-check"></span><span><strong>Low activity or appetite</strong><small>Huddling, weakness, reduced eating or drinking</small></span></label>
-                <label class="symptom-option"><input type="checkbox" name="symptoms" value="sudden_deaths"><span class="symptom-check"></span><span><strong>Sudden deaths</strong><small>Unexpected or rapidly increasing mortality</small></span></label>
-                <label class="symptom-option"><input type="checkbox" name="symptoms" value="egg_drop"><span class="symptom-check"></span><span><strong>Egg production / shell changes</strong><small>Drop in laying, thin or misshapen shells</small></span></label>
-                <label class="symptom-option"><input type="checkbox" name="symptoms" value="swelling"><span class="symptom-check"></span><span><strong>Swelling or discharge</strong><small>Swollen face/eyes, discharge, unusual odour</small></span></label>
-                <label class="symptom-option"><input type="checkbox" name="symptoms" value="none"><span class="symptom-check"></span><span><strong>No symptoms — prevention</strong><small>Get general flock health and biosecurity guidance</small></span></label>
-              </div>
-              <div class="photo-field">
-                <div class="photo-heading"><div><strong>Add a flock photo</strong><small>Attach a clear image to help document what you’re seeing.</small></div><span class="photo-local-tag">PRIVATE · ON THIS DEVICE</span></div>
-                <label class="photo-picker" for="symptom-photo"><span class="photo-picker-icon">＋</span><span><strong>Choose or take a photo</strong><small>JPG, PNG, or WebP · up to 8 MB</small></span><input id="symptom-photo" type="file" accept="image/jpeg,image/png,image/webp" aria-describedby="photo-feedback"></label>
-                <p class="photo-feedback" id="photo-feedback" role="status"></p>
-                <div class="photo-preview" id="photo-preview" hidden><img id="photo-preview-image" alt="Selected flock photo preview"><div><strong id="photo-file-name"></strong><small>Preview stays on this device. The checker does not diagnose images.</small></div><button class="icon-button photo-remove" id="remove-photo" type="button" aria-label="Remove photo">×</button></div>
-              </div>
-              <label class="field assistant-context"><span>Extra context <small>optional</small></span><textarea id="symptom-context" maxlength="300" rows="2" placeholder="Age, how many birds affected, when it started…"></textarea></label>
-              <p class="gemini-privacy-note">When Gemini is connected, your selected symptoms and extra context are sent to Google as prompt text. Photos and farm records are not included.</p>
-              <button class="button button-primary assistant-submit" id="assistant-submit" type="submit">Review observations <span>→</span></button>
-            </form>
-            <aside class="panel assistant-result" id="assistant-result" aria-live="polite">
-              <div class="result-placeholder"><span class="assistant-spark">✳</span><h2>Your observations, considered.</h2><p>Select signs to see possible categories, practical next steps, and what to share with your veterinarian.</p></div>
-            </aside>
-          </div>
-          <div class="safety-notice"><span>ⓘ</span><p><strong>Important:</strong> This assistant is educational, not a diagnosis. Gemini output may be inaccurate and must not replace veterinary advice. No medicine or dose should be chosen from this guidance. Contact a licensed poultry veterinarian for diagnosis and treatment; seek urgent advice for sudden or increasing deaths. Photos stay local and are not analyzed or sent. If Gemini is connected, selected symptoms and your extra context are sent to Google for a response.</p></div>
         </section>
 
         <footer class="app-footer"><span>Flockwise <span class="brand-period">·</span> Farm smarter, flock by flock.</span><span>Works offline <i class="online-dot"></i></span></footer>
@@ -165,19 +129,17 @@
         <label class="field"><span>Batch name</span><input id="batch-name" maxlength="40" placeholder="e.g. Broiler batch 04" required></label>
         <label class="field"><span>Starting birds</span><input id="batch-birds" type="number" min="1" max="1000000" step="1" placeholder="e.g. 500" required></label>
         <label class="field"><span>Starting average weight <small>grams per bird</small></span><div class="input-unit"><input id="batch-start-weight" type="number" min="0" max="10000" step="1" placeholder="e.g. 40" required><span>g</span></div></label>
+        <label class="field"><span>Feed bag weight <small>kilograms per bag</small></span><div class="input-unit"><input id="batch-bag-weight" type="number" min="0.1" max="1000" step="0.1" placeholder="e.g. 50" required><span>kg</span></div></label>
         <button class="button button-primary full-button" type="submit">Create batch</button>
       </form>
     </dialog>
-    <dialog id="gemini-dialog" class="batch-dialog">
-      <form id="gemini-form">
-        <div class="dialog-heading"><div><p class="eyebrow">OPTIONAL AI RESPONSE</p><h2>Google Cloud setup</h2></div><button class="icon-button dialog-close" id="close-gemini-dialog" type="button" aria-label="Close">×</button></div>
-        <p class="gemini-dialog-copy">For your own account, create a Google Cloud project with the Generative Language API enabled. Create a Web application OAuth client and add this site’s origin to its allowed JavaScript origins. Configure the OAuth consent screen for <code>https://www.googleapis.com/auth/generative-language.retriever</code> and add your account as a test user if the app is in testing.</p>
-        <label class="field"><span>OAuth web client ID</span><input id="google-client-id" type="text" autocomplete="off" placeholder="1234567890-abc.apps.googleusercontent.com" required></label>
-        <label class="field"><span>Google Cloud project ID</span><input id="google-project-id" type="text" autocomplete="off" placeholder="your-google-cloud-project" required></label>
-        <p class="gemini-dialog-copy">The project ID selects your quota/billing project. The signed-in Google account needs permission to use that project (typically Service Usage Consumer). Google access tokens are held in memory only and expire; this app does not save passwords or tokens.</p>
-        <p class="gemini-dialog-copy"><a href="https://console.cloud.google.com/auth/clients" target="_blank" rel="noopener noreferrer">Create OAuth client</a> · <a href="https://console.cloud.google.com/apis/library/generativelanguage.googleapis.com" target="_blank" rel="noopener noreferrer">Enable Generative Language API</a> · <a href="https://ai.google.dev/gemini-api/docs/oauth" target="_blank" rel="noopener noreferrer">Gemini OAuth guide</a></p>
-        <p class="form-feedback gemini-settings-feedback" id="gemini-settings-feedback" role="status"></p>
-        <div class="gemini-dialog-actions"><button class="button button-outline" id="close-gemini-setup" type="button">Cancel</button><button class="button button-primary" type="submit">Save Google setup</button></div>
+    <dialog id="bag-weight-dialog" class="batch-dialog">
+      <form id="bag-weight-form">
+        <div class="dialog-heading"><div><p class="eyebrow">BATCH SETTINGS</p><h2>Set feed bag weight</h2></div><button class="icon-button dialog-close" id="close-bag-weight-dialog" type="button" aria-label="Close">×</button></div>
+        <p class="bag-weight-copy">This older batch has no bag weight yet. Set the weight printed on one feed bag to record new feed in bags. Existing kilogram totals will be shown as equivalent bags.</p>
+        <label class="field"><span>Feed bag weight <small>kilograms per bag</small></span><div class="input-unit"><input id="legacy-bag-weight" type="number" min="0.1" max="1000" step="0.1" placeholder="e.g. 50" required><span>kg</span></div></label>
+        <p class="form-feedback bag-weight-feedback" id="bag-weight-feedback" role="status"></p>
+        <button class="button button-primary full-button" type="submit">Save bag weight</button>
       </form>
     </dialog>
     <script src="app.js" defer></script>

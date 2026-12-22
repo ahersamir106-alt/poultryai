@@ -1,7 +1,7 @@
 {
   "name": "Flockwise — Poultry Farm Management",
   "short_name": "Flockwise",
-  "description": "Offline-ready poultry flock records, batch reports, and health guidance.",
+  "description": "Offline-ready poultry flock records, feed tracking, and batch reports.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
