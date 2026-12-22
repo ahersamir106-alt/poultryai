@@ -38,6 +38,7 @@ function saveData(data) {
 
 let data = loadData();
 let activeView = "dashboard";
+let deferredInstallPrompt = null;
 let editingEntryId = null;
 let bagWeightBatchId = null;
 
@@ -561,5 +562,24 @@ function initialize() {
     navigator.serviceWorker.register("./service-worker.js").catch(error => console.warn("Offline support could not be enabled.", error));
   }
 }
+
+window.addEventListener("beforeinstallprompt", event => {
+  event.preventDefault();
+  deferredInstallPrompt = event;
+  $("#install-button").hidden = false;
+});
+
+$("#install-button").addEventListener("click", async () => {
+  if (!deferredInstallPrompt) return;
+  deferredInstallPrompt.prompt();
+  await deferredInstallPrompt.userChoice;
+  deferredInstallPrompt = null;
+  $("#install-button").hidden = true;
+});
+
+window.addEventListener("appinstalled", () => {
+  deferredInstallPrompt = null;
+  $("#install-button").hidden = true;
+});
 
 initialize();

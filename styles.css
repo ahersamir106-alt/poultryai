@@ -24,6 +24,7 @@ button{cursor:pointer}
 .nav-link:hover{background:#f3f6f1}
 .nav-tag{margin-left:auto;color:#579160;font-size:8px;font-weight:700;letter-spacing:.5px}
 .sidebar-bottom{margin-top:auto}
+.sidebar-install{width:100%;margin-bottom:10px;font-size:10px}
 .offline-card{display:flex;align-items:center;gap:10px;padding:12px 10px;margin-bottom:12px;border:1px solid #e8efe7;border-radius:10px;background:#fbfdfb}
 .online-dot,.status-dot{width:7px;height:7px;display:inline-block;background:#5ea66d;border-radius:50%;box-shadow:0 0 0 3px #e9f4e9}
 .profile{border-top:1px solid var(--line);padding:16px 3px 4px;display:flex;align-items:center;gap:9px}
