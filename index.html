@@ -6,12 +6,25 @@
     <meta name="theme-color" content="#f5f7f2">
     <meta name="description" content="A simple, offline-ready poultry farm management dashboard.">
     <link rel="manifest" href="manifest.json">
-    <link rel="icon" href="icon.svg" type="image/svg+xml">
+    <link rel="icon" href="icon2.svg" type="image/svg+xml">
     <link rel="stylesheet" href="styles.css">
     <title>Flockwise — Poultry farm management</title>
   </head>
   <body>
-    <div class="app-shell">
+    <div class="auth-screen" id="auth-screen" hidden>
+      <form class="panel auth-card" id="login-form">
+        <a class="brand auth-brand" href="#dashboard" aria-label="Flockwise"><span class="brand-mark">f</span><span>flockwise<span class="brand-period">.</span></span></a>
+        <p class="eyebrow">FARM WORKSPACE</p>
+        <h1>Sign in to your farm</h1>
+        <p class="page-subtitle">Your username connects you to your farm data across devices.</p>
+        <label class="field"><span>User ID</span><input id="login-username" type="text" minlength="3" maxlength="32" pattern="[A-Za-z0-9][A-Za-z0-9._\-]{2,31}" autocomplete="username" placeholder="Enter your user ID" required></label>
+        <label class="field"><span>Password</span><input id="login-password" type="password" autocomplete="current-password" placeholder="Enter your password" required></label>
+        <p class="auth-feedback" id="login-feedback" role="status"></p>
+        <button class="button button-primary full-button" id="login-submit" type="submit">Sign in</button>
+        <small class="auth-help">Accounts are created by your administrator. Contact them to receive or reset your login.</small>
+      </form>
+    </div>
+    <div class="app-shell" id="app-shell" hidden>
       <aside class="sidebar" id="sidebar">
         <a class="brand" href="#dashboard" aria-label="Flockwise home">
           <span class="brand-mark">f</span>
@@ -32,8 +45,8 @@
         </nav>
         <div class="sidebar-bottom">
           <button class="button button-outline sidebar-install" id="install-button" type="button" hidden>⇩ Install Flockwise</button>
-          <div class="offline-card"><span class="online-dot"></span><span><strong>Stored on this device</strong><small>Your records stay private</small></span></div>
-          <div class="profile"><div class="avatar">F</div><span><strong>Farm manager</strong><small>Local account</small></span><button id="export-data" class="icon-button" title="Export your data" aria-label="Export your data">⇧</button></div>
+          <div class="offline-card"><span class="online-dot"></span><span><strong id="sync-title">Local-only data</strong><small id="sync-detail">Configure cloud sync to use multiple devices</small></span></div>
+          <div class="profile"><div class="avatar">F</div><span><strong id="account-name">Farm manager</strong><small id="account-mode">Local account</small></span><button id="logout-button" class="icon-button" type="button" title="Sign out" aria-label="Sign out" hidden>↪</button><button id="export-data" class="icon-button" title="Export your data" aria-label="Export your data">⇧</button></div>
         </div>
       </aside>
 
@@ -184,6 +197,7 @@
         <button class="button button-primary full-button" type="submit">Save bag weight</button>
       </form>
     </dialog>
+    <script src="backend-config.js"></script>
     <script src="app.js" defer></script>
   </body>
 </html>

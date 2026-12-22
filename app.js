@@ -1,6 +1,20 @@
 const STORAGE_KEY = "flockwise-data-v1";
+const AUTH_STORAGE_KEY = "flockwise-auth-v1";
 const LEGACY_GEMINI_KEY_STORAGE = "flockwise-gemini-api-key-v1";
 const LEGACY_GEMINI_CONFIG_STORAGE = "flockwise-gemini-oauth-config-v1";
+const USERNAME_AUTH_DOMAIN = "users.flockwise.invalid";
+const SUPABASE_URL = String(window.FLOCKWISE_CONFIG?.supabaseUrl || "").replace(/\/+$/, "");
+const SUPABASE_ANON_KEY = String(window.FLOCKWISE_CONFIG?.supabaseAnonKey || "");
+const CLOUD_CONFIGURED = Boolean(SUPABASE_URL && SUPABASE_ANON_KEY);
+
+let authSession = null;
+let cloudSyncReady = false;
+let cloudSyncDirty = false;
+let cloudSyncFailed = false;
+let cloudSyncQueue = Promise.resolve();
+let cloudSyncRevision = 0;
+let remoteUpdatedAt = null;
+let cloudPollTimer = null;
 
 const todayISO = () => {
   const date = new Date();
@@ -27,7 +41,7 @@ function loadData() {
   return data;
 }
 
-function saveData(data) {
+function writeLocalData(data) {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
     return true;
@@ -36,6 +50,340 @@ function saveData(data) {
     showToast("Could not save data. Check available device storage.");
     return false;
   }
+}
+
+function saveData(data) {
+  if (!writeLocalData(data)) return false;
+  if (cloudSyncReady) scheduleCloudSync();
+  return true;
+}
+
+function setSyncStatus(title, detail) {
+  $("#sync-title").textContent = title;
+  $("#sync-detail").textContent = detail;
+}
+
+function createUsernameEmail(username) {
+  return `${username.toLowerCase()}@${USERNAME_AUTH_DOMAIN}`;
+}
+
+async function supabaseRequest(path, { method = "GET", body, accessToken, prefer } = {}) {
+  const headers = { apikey: SUPABASE_ANON_KEY };
+  if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
+  if (body !== undefined) headers["Content-Type"] = "application/json";
+  if (prefer) headers.Prefer = prefer;
+  const response = await fetch(`${SUPABASE_URL}${path}`, {
+    method,
+    headers,
+    body: body === undefined ? undefined : JSON.stringify(body)
+  });
+  const text = await response.text();
+  if (!response.ok) {
+    let message = text || `Cloud request failed (${response.status}).`;
+    try {
+      const payload = JSON.parse(text);
+      message = payload.msg || payload.message || payload.error_description || payload.error || message;
+    } catch (error) {
+      console.warn("Could not parse a cloud error response.", error);
+    }
+    const requestError = new Error(message);
+    requestError.status = response.status;
+    throw requestError;
+  }
+  return text ? JSON.parse(text) : null;
+}
+
+function storeAuthSession(session) {
+  try {
+    localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(session));
+  } catch (error) {
+    console.error("Could not store the sign-in session.", error);
+    throw new Error("Could not save your sign-in on this device.");
+  }
+}
+
+function clearAuthSession() {
+  authSession = null;
+  cloudSyncReady = false;
+  cloudSyncDirty = false;
+  cloudSyncFailed = false;
+  remoteUpdatedAt = null;
+  if (cloudPollTimer) {
+    window.clearInterval(cloudPollTimer);
+    cloudPollTimer = null;
+  }
+  try {
+    localStorage.removeItem(AUTH_STORAGE_KEY);
+  } catch (error) {
+    console.error("Could not clear the sign-in session.", error);
+  }
+}
+
+function createSession(payload, username) {
+  if (!payload.access_token || !payload.refresh_token || !payload.user?.id) {
+    throw new Error("The cloud service returned an incomplete sign-in session.");
+  }
+  return {
+    accessToken: payload.access_token,
+    refreshToken: payload.refresh_token,
+    userId: payload.user.id,
+    username,
+    expiresAt: Date.now() + Number(payload.expires_in || 3600) * 1000
+  };
+}
+
+async function refreshAuthSession() {
+  const payload = await supabaseRequest("/auth/v1/token?grant_type=refresh_token", {
+    method: "POST",
+    body: { refresh_token: authSession.refreshToken }
+  });
+  authSession = createSession(payload, authSession.username);
+  storeAuthSession(authSession);
+}
+
+async function getAccessToken() {
+  if (!authSession) throw new Error("Sign in to sync your farm data.");
+  if (authSession.expiresAt <= Date.now() + 60000) await refreshAuthSession();
+  return authSession.accessToken;
+}
+
+async function authenticatedSupabaseRequest(path, options = {}) {
+  const accessToken = await getAccessToken();
+  try {
+    return await supabaseRequest(path, { ...options, accessToken });
+  } catch (error) {
+    if (error.status !== 401) throw error;
+    await refreshAuthSession();
+    return supabaseRequest(path, { ...options, accessToken: authSession.accessToken });
+  }
+}
+
+function normalizeFarmData(value) {
+  if (!value || !Array.isArray(value.batches) || !Array.isArray(value.entries)) {
+    throw new Error("The cloud farm record has an invalid data format.");
+  }
+  return {
+    ...value,
+    batches: value.batches,
+    entries: value.entries,
+    liftings: Array.isArray(value.liftings) ? value.liftings : []
+  };
+}
+
+function hasFarmRecords(value) {
+  return value.batches.length > 0 || value.entries.length > 0 || value.liftings.length > 0;
+}
+
+async function getCloudFarmRecord() {
+  const userId = encodeURIComponent(authSession.userId);
+  const records = await authenticatedSupabaseRequest(
+    `/rest/v1/farm_data?select=data,updated_at&user_id=eq.${userId}`
+  );
+  return records[0] || null;
+}
+
+async function putCloudFarmRecord(snapshot) {
+  const updatedAt = new Date().toISOString();
+  const records = await authenticatedSupabaseRequest("/rest/v1/farm_data?on_conflict=user_id", {
+    method: "POST",
+    body: { user_id: authSession.userId, data: snapshot, updated_at: updatedAt },
+    prefer: "resolution=merge-duplicates,return=representation"
+  });
+  remoteUpdatedAt = records?.[0]?.updated_at || updatedAt;
+}
+
+function scheduleCloudSync() {
+  if (!cloudSyncReady || !authSession) return;
+  const revision = ++cloudSyncRevision;
+  const snapshot = JSON.parse(JSON.stringify(data));
+  cloudSyncDirty = true;
+  cloudSyncFailed = false;
+  setSyncStatus("Syncing farm data…", "Saving your latest changes to the cloud");
+  cloudSyncQueue = cloudSyncQueue.then(async () => {
+    await putCloudFarmRecord(snapshot);
+    if (revision === cloudSyncRevision) {
+      cloudSyncDirty = false;
+      cloudSyncFailed = false;
+      setSyncStatus("Cloud sync active", `Signed in as ${authSession.username}`);
+    }
+  }).catch(error => {
+    console.error("Could not sync farm data.", error);
+    if (revision === cloudSyncRevision) {
+      cloudSyncDirty = true;
+      cloudSyncFailed = true;
+      setSyncStatus("Sync pending", "Saved on this device; will retry when connected");
+      showToast("Cloud sync failed. Your changes remain saved on this device.");
+    }
+  });
+}
+
+async function refreshCloudFarmData() {
+  if (!cloudSyncReady || !authSession || cloudSyncDirty || !navigator.onLine) return;
+  const focusedField = document.activeElement?.closest("#app-shell input, #app-shell select, #app-shell textarea");
+  if (focusedField) return;
+  const record = await getCloudFarmRecord();
+  if (!record || record.updated_at === remoteUpdatedAt) return;
+  data = normalizeFarmData(record.data);
+  if (!writeLocalData(data)) return;
+  remoteUpdatedAt = record.updated_at;
+  renderAll();
+  setSyncStatus("Cloud sync active", `Updated ${new Date(record.updated_at).toLocaleTimeString()}`);
+}
+
+function startCloudPolling() {
+  if (cloudPollTimer) window.clearInterval(cloudPollTimer);
+  cloudPollTimer = window.setInterval(() => {
+    if (cloudSyncDirty && cloudSyncFailed && navigator.onLine) {
+      scheduleCloudSync();
+      return;
+    }
+    refreshCloudFarmData().catch(error => {
+      console.error("Could not refresh farm data from the cloud.", error);
+      setSyncStatus("Cloud connection unavailable", "Local data is safe; waiting to reconnect");
+    });
+  }, 15000);
+}
+
+async function loadCloudFarmData() {
+  const record = await getCloudFarmRecord();
+  if (record) {
+    data = normalizeFarmData(record.data);
+    if (!writeLocalData(data)) throw new Error("Could not save the downloaded farm data on this device.");
+    remoteUpdatedAt = record.updated_at;
+  } else {
+    data = normalizeFarmData(data);
+    if (hasFarmRecords(data)) {
+      const uploadLocalData = window.confirm(
+        "This account has no cloud data yet. Upload the records already on this device? Choose Cancel to keep a local backup and start this account empty."
+      );
+      if (!uploadLocalData) {
+        try {
+          localStorage.setItem(`${STORAGE_KEY}-backup-${authSession.userId}`, JSON.stringify(data));
+        } catch (error) {
+          console.error("Could not preserve the local farm data before starting an empty cloud account.", error);
+          throw new Error("Could not back up this device's records. Sign-in was cancelled to protect them.");
+        }
+        data = { batches: [], entries: [], liftings: [] };
+        if (!writeLocalData(data)) throw new Error("Could not initialize an empty farm record on this device.");
+      }
+    }
+    await putCloudFarmRecord(data);
+  }
+  cloudSyncReady = true;
+  cloudSyncDirty = false;
+  cloudSyncFailed = false;
+}
+
+function showSignedInApp() {
+  $("#auth-screen").hidden = true;
+  $("#app-shell").hidden = false;
+  $("#account-name").textContent = authSession.username;
+  $("#account-mode").textContent = "Cloud account";
+  $("#logout-button").hidden = false;
+  setSyncStatus("Cloud sync active", `Signed in as ${authSession.username}`);
+  renderAll();
+  startCloudPolling();
+}
+
+function loadStoredAuthSession() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(AUTH_STORAGE_KEY));
+    return saved && saved.accessToken && saved.refreshToken && saved.userId && saved.username ? saved : null;
+  } catch (error) {
+    console.warn("Could not read the saved sign-in session.", error);
+    return null;
+  }
+}
+
+async function initializeCloudAuth() {
+  if (!CLOUD_CONFIGURED) {
+    $("#auth-screen").hidden = true;
+    $("#app-shell").hidden = false;
+    $("#logout-button").hidden = true;
+    setSyncStatus("Local-only data", "Configure Supabase to sync across devices");
+    renderAll();
+    return;
+  }
+
+  $("#app-shell").hidden = true;
+  $("#auth-screen").hidden = false;
+  authSession = loadStoredAuthSession();
+  if (!authSession) return;
+  try {
+    await getAccessToken();
+    await loadCloudFarmData();
+    showSignedInApp();
+  } catch (error) {
+    console.error("Could not restore cloud sign-in.", error);
+    if (!navigator.onLine) {
+      cloudSyncReady = true;
+      cloudSyncDirty = false;
+      cloudSyncFailed = false;
+      showSignedInApp();
+      setSyncStatus("Offline", "Using this device's saved data until reconnected");
+      return;
+    }
+    clearAuthSession();
+    $("#login-feedback").textContent = `Could not restore your sign-in: ${error.message}`;
+  }
+}
+
+async function signIn(event) {
+  event.preventDefault();
+  const username = $("#login-username").value.trim().toLowerCase();
+  const password = $("#login-password").value;
+  if (!/^[a-z0-9][a-z0-9._-]{2,31}$/.test(username)) {
+    $("#login-feedback").textContent = "User ID must be 3–32 characters and use letters, numbers, dots, underscores, or hyphens.";
+    return;
+  }
+  $("#login-feedback").textContent = "Signing in…";
+  $("#login-submit").disabled = true;
+  try {
+    const payload = await supabaseRequest("/auth/v1/token?grant_type=password", {
+      method: "POST",
+      body: { email: createUsernameEmail(username), password }
+    });
+    authSession = createSession(payload, username);
+    storeAuthSession(authSession);
+    await loadCloudFarmData();
+    $("#login-password").value = "";
+    $("#login-feedback").textContent = "";
+    showSignedInApp();
+  } catch (error) {
+    console.error("Could not sign in.", error);
+    clearAuthSession();
+    $("#login-feedback").textContent = error.message.toLowerCase().includes("invalid login credentials")
+      ? "The user ID or password is incorrect."
+      : `Sign-in failed: ${error.message}`;
+  } finally {
+    $("#login-submit").disabled = false;
+  }
+}
+
+async function signOut() {
+  if (cloudSyncDirty) {
+    await cloudSyncQueue;
+    if (cloudSyncDirty) {
+      showToast("Changes are still waiting to sync. Reconnect before signing out.");
+      return;
+    }
+  }
+  try {
+    if (authSession) {
+      await supabaseRequest("/auth/v1/logout", {
+        method: "POST",
+        accessToken: authSession.accessToken
+      });
+    }
+  } catch (error) {
+    console.error("Could not revoke the cloud session.", error);
+    showToast("Signed out on this device; the cloud session could not be revoked.");
+  }
+  clearAuthSession();
+  $("#app-shell").hidden = true;
+  $("#auth-screen").hidden = false;
+  $("#login-password").value = "";
+  $("#login-feedback").textContent = "You are signed out.";
 }
 
 let data = loadData();
@@ -603,6 +951,8 @@ function initialize() {
   $("#report-batch").addEventListener("change", renderReports);
   $("#entry-form").addEventListener("submit", saveEntry);
   $("#lifting-form").addEventListener("submit", saveLifting);
+  $("#login-form").addEventListener("submit", signIn);
+  $("#logout-button").addEventListener("click", signOut);
   $("#cancel-edit-entry").addEventListener("click", cancelEditingEntry);
   $("#report-entries").addEventListener("click", event => {
     const editButton = event.target.closest("[data-edit-entry]");
@@ -630,11 +980,31 @@ function initialize() {
     data = loadData();
     renderAll();
   });
+  window.addEventListener("online", () => {
+    if (cloudSyncDirty) scheduleCloudSync();
+    else refreshCloudFarmData().catch(error => {
+      console.error("Could not refresh farm data after reconnecting.", error);
+      setSyncStatus("Cloud connection unavailable", "Local data is safe; waiting to reconnect");
+    });
+  });
+  window.addEventListener("offline", () => {
+    if (cloudSyncReady) setSyncStatus("Offline", "Changes are saved locally and will sync later");
+  });
+  window.addEventListener("focus", () => {
+    refreshCloudFarmData().catch(error => {
+      console.error("Could not refresh farm data when the app regained focus.", error);
+      setSyncStatus("Cloud connection unavailable", "Local data is safe; waiting to reconnect");
+    });
+  });
   const initialView = location.hash.slice(1);
   if (initialView && $("#" + initialView)?.classList.contains("view")) navigate(initialView);
   if ("serviceWorker" in navigator && location.protocol !== "file:") {
     navigator.serviceWorker.register("./service-worker.js").catch(error => console.warn("Offline support could not be enabled.", error));
   }
+  initializeCloudAuth().catch(error => {
+    console.error("Could not initialize cloud authentication.", error);
+    $("#auth-feedback").textContent = `Cloud sign-in could not start: ${error.message}`;
+  });
 }
 
 window.addEventListener("beforeinstallprompt", event => {
