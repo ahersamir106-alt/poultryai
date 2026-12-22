@@ -28,6 +28,7 @@
           <a class="nav-link" href="#daily-entry" data-view="daily-entry"><span>＋</span> Daily entry</a>
           <a class="nav-link" href="#reports" data-view="reports"><span>▤</span> Batch reports</a>
           <a class="nav-link" href="#batches" data-view="batches"><span>▦</span> Batch management</a>
+          <a class="nav-link" href="#lifting" data-view="lifting"><span>⇧</span> Bird lifting</a>
         </nav>
         <div class="sidebar-bottom">
           <button class="button button-outline sidebar-install" id="install-button" type="button" hidden>⇩ Install Flockwise</button>
@@ -98,6 +99,29 @@
               <div><span>Starting average weight</span><strong id="manage-batch-weight">—</strong></div>
               <div><span>Feed bag weight</span><strong id="manage-batch-bag-weight">—</strong></div>
             </div>
+          </article>
+        </section>
+
+        <section class="view" id="lifting">
+          <div class="page-heading"><div><p class="eyebrow">BIRD MOVEMENT</p><h1>Bird lifting</h1><p class="page-subtitle">Record birds lifted from a batch and their transport details.</p></div></div>
+          <div class="report-stats lifting-stats">
+            <article class="panel report-stat"><span>Total birds lifted</span><strong id="lifting-total-birds">0</strong><small>Across all recorded lifting</small></article>
+            <article class="panel report-stat"><span>Total weight lifted</span><strong id="lifting-total-weight">0 kg</strong><small>Across all recorded lifting</small></article>
+          </div>
+          <form class="panel lifting-form" id="lifting-form">
+            <div class="form-section-heading"><span class="section-number">01</span><div><h2>New lifting entry</h2><p>Lifted birds are deducted from the selected batch's live count.</p></div></div>
+            <div class="form-grid">
+              <label class="field"><span>Date</span><input type="date" id="lifting-date" required></label>
+              <label class="field"><span>Batch</span><select id="lifting-batch" required></select><small class="feed-conversion-hint" id="lifting-available-hint"></small></label>
+              <label class="field"><span>Vehicle number</span><input type="text" id="lifting-vehicle" maxlength="30" placeholder="e.g. AB 12 CD 3456" required></label>
+              <label class="field"><span>Total birds lifted</span><div class="input-unit"><input type="number" id="lifting-birds" min="1" max="1000000" step="1" placeholder="e.g. 250" required><span>birds</span></div></label>
+              <label class="field"><span>Total weight lifted</span><div class="input-unit"><input type="number" id="lifting-weight" min="0.01" max="1000000" step="0.01" placeholder="e.g. 500" required><span>kg</span></div></label>
+            </div>
+            <div class="form-actions"><span class="form-feedback" id="lifting-feedback" role="status"></span><button class="button button-primary" type="submit">Save lifting entry <span>→</span></button></div>
+          </form>
+          <article class="panel lifting-history-panel">
+            <div class="panel-heading"><div><h2>Lifting history</h2><p>All recorded bird movements</p></div><span class="report-count" id="lifting-count">0 entries</span></div>
+            <div class="table-wrap"><table><thead><tr><th>DATE</th><th>BATCH</th><th>VEHICLE NUMBER</th><th>TOTAL BIRDS</th><th>TOTAL WEIGHT (KG)</th></tr></thead><tbody id="lifting-entries"></tbody></table><div class="table-empty" id="lifting-empty">No lifting records yet.</div></div>
           </article>
         </section>
 

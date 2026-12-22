@@ -8,6 +8,7 @@ Flockwise is a responsive, installable poultry-farm dashboard. It runs in a web 
 - Batch setup includes starting birds, starting average weight, and feed bag weight.
 - Daily batch records take feed consumption in bags and calculate the equivalent kilograms automatically, alongside water, mortality, average weight, medicine, and notes.
 - A dedicated batch-management tab for creating and deleting batches, editable batch history, summary metrics, and CSV export.
+- A bird-lifting tab that records date, batch, vehicle number, birds lifted, and total weight in kilograms; lifted birds reduce the batch's live count.
 - Installable PWA with offline app shell.
 
 ## Run locally

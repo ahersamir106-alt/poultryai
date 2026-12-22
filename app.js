@@ -16,11 +16,13 @@ const $$ = selector => [...document.querySelectorAll(selector)];
 function loadData() {
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
-    if (saved && Array.isArray(saved.batches) && Array.isArray(saved.entries)) return saved;
+    if (saved && Array.isArray(saved.batches) && Array.isArray(saved.entries)) {
+      return { ...saved, liftings: Array.isArray(saved.liftings) ? saved.liftings : [] };
+    }
   } catch (error) {
     console.warn("Could not read saved flock records.", error);
   }
-  const data = { batches: [], entries: [] };
+  const data = { batches: [], entries: [], liftings: [] };
   saveData(data);
   return data;
 }
@@ -53,11 +55,17 @@ function batchEntries(batchId) {
   return data.entries.filter(entry => entry.batchId === batchId).sort((a, b) => a.date.localeCompare(b.date));
 }
 
+function batchLiftings(batchId) {
+  return data.liftings.filter(lifting => lifting.batchId === batchId);
+}
+
 function getBatchStats(batch) {
   const entries = batchEntries(batch.id);
   const mortality = entries.reduce((sum, entry) => sum + Number(entry.mortality || 0), 0);
+  const liftings = batchLiftings(batch.id);
+  const liftedBirds = liftings.reduce((sum, lifting) => sum + Number(lifting.birds || 0), 0);
   const startingBirds = Number(batch.birds);
-  const liveBirds = Math.max(0, Number(batch.birds) - mortality);
+  const liveBirds = Math.max(0, startingBirds - mortality - liftedBirds);
   const totalFeed = entries.reduce((sum, entry) => sum + Number(entry.feed || 0), 0);
   const latest = entries[entries.length - 1];
   const currentWeight = latest ? Number(latest.weight) : Number(batch.startWeight || 0);
@@ -65,7 +73,8 @@ function getBatchStats(batch) {
   const bagCounts = Number(batch.bagWeightKg) > 0 ? entries.map(entry => entryBagCount(entry, batch)) : [];
   const totalBags = bagCounts.length ? bagCounts.reduce((sum, bags) => sum + bags, 0) : null;
   return {
-    entries, mortality, mortalityPercent: startingBirds > 0 ? mortality / startingBirds * 100 : null,
+    entries, mortality, liftings, liftedBirds,
+    mortalityPercent: startingBirds > 0 ? mortality / startingBirds * 100 : null,
     liveBirds, totalFeed, latest, currentWeight,
     batchWeightKg: liveBiomassKg, totalBags,
     feedEfficiency: liveBiomassKg > 0 ? totalFeed / liveBiomassKg : null
@@ -103,18 +112,20 @@ function setSelectOptions(select, selectedId) {
 
 function syncBatchSelects(preferredId) {
   const previous = preferredId || $("#active-batch").value || data.batches[0]?.id;
-  ["#active-batch", "#manage-batch", "#entry-batch", "#report-batch"].forEach(selector => setSelectOptions($(selector), previous));
+  ["#active-batch", "#manage-batch", "#entry-batch", "#report-batch", "#lifting-batch"].forEach(selector => setSelectOptions($(selector), previous));
   if (!data.batches.length) {
     $("#active-batch").disabled = true;
     $("#manage-batch").disabled = true;
     $("#entry-batch").disabled = true;
     $("#report-batch").disabled = true;
+    $("#lifting-batch").disabled = true;
     $("#delete-batch-button").disabled = true;
   } else {
     $("#active-batch").disabled = false;
     $("#manage-batch").disabled = false;
     $("#entry-batch").disabled = false;
     $("#report-batch").disabled = false;
+    $("#lifting-batch").disabled = false;
     $("#delete-batch-button").disabled = false;
   }
 }
@@ -248,6 +259,24 @@ function updateFeedConversionHint() {
       : "Create a batch with a bag weight to record feed.";
 }
 
+function renderLiftings() {
+  const totalBirds = data.liftings.reduce((sum, lifting) => sum + Number(lifting.birds || 0), 0);
+  const totalWeightKg = data.liftings.reduce((sum, lifting) => sum + Number(lifting.weightKg || 0), 0);
+  $("#lifting-total-birds").textContent = totalBirds.toLocaleString();
+  $("#lifting-total-weight").textContent = `${totalWeightKg.toLocaleString(undefined, { maximumFractionDigits: 2 })} kg`;
+  $("#lifting-count").textContent = `${data.liftings.length} ${data.liftings.length === 1 ? "entry" : "entries"}`;
+  $("#lifting-entries").innerHTML = data.liftings.slice().sort((a, b) => b.date.localeCompare(a.date)).map(lifting => {
+    const batch = data.batches.find(item => item.id === lifting.batchId);
+    return `<tr><td>${prettyDate(lifting.date)}</td><td>${escapeHTML(batch?.name || "Batch removed")}</td><td>${escapeHTML(lifting.vehicle)}</td><td>${Number(lifting.birds).toLocaleString()}</td><td>${Number(lifting.weightKg).toLocaleString(undefined, { maximumFractionDigits: 2 })}</td></tr>`;
+  }).join("");
+  $("#lifting-empty").classList.toggle("show", data.liftings.length === 0);
+  const batch = data.batches.find(item => item.id === $("#lifting-batch").value);
+  const availableBirds = batch ? getBatchStats(batch).liveBirds : null;
+  $("#lifting-available-hint").textContent = batch
+    ? `${availableBirds.toLocaleString()} birds currently available in this batch.`
+    : "Create a batch before recording bird lifting.";
+}
+
 function renderReports() {
   const batch = data.batches.find(item => item.id === $("#report-batch").value);
   const stats = batch ? getBatchStats(batch) : null;
@@ -273,6 +302,7 @@ function renderAll(preferredBatch) {
   syncBatchSelects(preferredBatch);
   renderDashboard();
   renderBatchManagement();
+  renderLiftings();
   renderReports();
 }
 
@@ -289,12 +319,13 @@ function navigate(viewId) {
   activeView = viewId;
   $$(".view").forEach(view => view.classList.toggle("active-view", view.id === viewId));
   $$(".nav-link").forEach(link => link.classList.toggle("active", link.dataset.view === viewId));
-  const labels = { dashboard: "Overview", "daily-entry": "Daily entry", reports: "Batch reports", batches: "Batch management" };
+  const labels = { dashboard: "Overview", "daily-entry": "Daily entry", reports: "Batch reports", batches: "Batch management", lifting: "Bird lifting" };
   $("#current-section").textContent = labels[viewId] || "Overview";
   $("#sidebar").classList.remove("open");
   history.replaceState(null, "", `#${viewId}`);
   if (viewId === "reports") renderReports();
   if (viewId === "batches") renderBatchManagement();
+  if (viewId === "lifting") renderLiftings();
   if (viewId === "dashboard") renderDashboard();
 }
 
@@ -394,16 +425,21 @@ function deleteSelectedBatch() {
   const batch = data.batches.find(item => item.id === $("#manage-batch").value);
   if (!batch) return;
   const entryCount = data.entries.filter(entry => entry.batchId === batch.id).length;
-  const recordText = entryCount === 1 ? "1 daily entry" : `${entryCount} daily entries`;
-  if (!window.confirm(`Delete "${batch.name}" and its ${recordText}? This cannot be undone.`)) return;
+  const liftingCount = data.liftings.filter(lifting => lifting.batchId === batch.id).length;
+  const entryText = entryCount === 1 ? "1 daily entry" : `${entryCount} daily entries`;
+  const liftingText = liftingCount === 1 ? "1 lifting record" : `${liftingCount} lifting records`;
+  if (!window.confirm(`Delete "${batch.name}", its ${entryText}, and its ${liftingText}? This cannot be undone.`)) return;
 
   const previousBatches = data.batches;
   const previousEntries = data.entries;
+  const previousLiftings = data.liftings;
   data.batches = data.batches.filter(item => item.id !== batch.id);
   data.entries = data.entries.filter(entry => entry.batchId !== batch.id);
+  data.liftings = data.liftings.filter(lifting => lifting.batchId !== batch.id);
   if (!saveData(data)) {
     data.batches = previousBatches;
     data.entries = previousEntries;
+    data.liftings = previousLiftings;
     return;
   }
   if (editingEntryId && !data.entries.some(entry => entry.id === editingEntryId)) cancelEditingEntry();
@@ -443,8 +479,9 @@ function saveEntry(event) {
     $("#entry-feedback").textContent = "Check your batch, date, and number fields.";
     return;
   }
-  if (entry.mortality + otherMortality > Number(batch.birds)) {
-    $("#entry-feedback").textContent = "Mortality cannot exceed the batch’s starting bird count.";
+  const liftedBirds = batchLiftings(batchId).reduce((sum, lifting) => sum + Number(lifting.birds || 0), 0);
+  if (entry.mortality + otherMortality + liftedBirds > Number(batch.birds)) {
+    $("#entry-feedback").textContent = "Mortality and bird lifting cannot exceed the batch’s starting bird count.";
     return;
   }
   const previousEntry = editingIndex >= 0 ? data.entries[editingIndex] : null;
@@ -466,6 +503,40 @@ function saveEntry(event) {
   $("#entry-feedback").textContent = wasEditing ? "Updated on this device." : "Saved to this device.";
   renderAll(batchId);
   showToast(wasEditing ? "Daily entry updated." : "Daily entry saved.");
+}
+
+function saveLifting(event) {
+  event.preventDefault();
+  const batchId = $("#lifting-batch").value;
+  const batch = data.batches.find(item => item.id === batchId);
+  const lifting = {
+    id: makeId(),
+    batchId,
+    date: $("#lifting-date").value,
+    vehicle: $("#lifting-vehicle").value.trim(),
+    birds: Number($("#lifting-birds").value),
+    weightKg: Number($("#lifting-weight").value)
+  };
+  const stats = batch ? getBatchStats(batch) : null;
+  if (!batch || !lifting.date || !lifting.vehicle || !Number.isInteger(lifting.birds) || lifting.birds < 1 || !Number.isFinite(lifting.weightKg) || lifting.weightKg <= 0) {
+    $("#lifting-feedback").textContent = "Enter a date, batch, vehicle number, whole bird count, and positive total weight.";
+    return;
+  }
+  if (!stats || lifting.birds > stats.liveBirds) {
+    $("#lifting-feedback").textContent = `Only ${stats?.liveBirds || 0} birds are currently available in this batch.`;
+    return;
+  }
+  data.liftings.push(lifting);
+  if (!saveData(data)) {
+    data.liftings.pop();
+    return;
+  }
+  $("#lifting-form").reset();
+  $("#lifting-date").value = todayISO();
+  $("#lifting-batch").value = batchId;
+  $("#lifting-feedback").textContent = "Saved on this device.";
+  renderAll(batchId);
+  showToast(`${lifting.birds.toLocaleString()} birds recorded as lifted.`);
 }
 
 function csvEscape(value) {
@@ -497,6 +568,7 @@ function initialize() {
   $("#header-date").textContent = new Date().toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
   $("#pretty-date").textContent = new Date().toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" });
   $("#entry-date").value = todayISO();
+  $("#lifting-date").value = todayISO();
   try {
     sessionStorage.removeItem(LEGACY_GEMINI_KEY_STORAGE);
   } catch (error) {
@@ -522,6 +594,7 @@ function initialize() {
   });
   $("#active-batch").addEventListener("change", () => renderAll($("#active-batch").value));
   $("#manage-batch").addEventListener("change", () => renderAll($("#manage-batch").value));
+  $("#lifting-batch").addEventListener("change", () => renderLiftings());
   $("#entry-batch").addEventListener("change", () => {
     updateFeedConversionHint();
     updateFeedEfficiencyPreview();
@@ -529,6 +602,7 @@ function initialize() {
   $("#entry-feed").addEventListener("input", updateFeedConversionHint);
   $("#report-batch").addEventListener("change", renderReports);
   $("#entry-form").addEventListener("submit", saveEntry);
+  $("#lifting-form").addEventListener("submit", saveLifting);
   $("#cancel-edit-entry").addEventListener("click", cancelEditingEntry);
   $("#report-entries").addEventListener("click", event => {
     const editButton = event.target.closest("[data-edit-entry]");
