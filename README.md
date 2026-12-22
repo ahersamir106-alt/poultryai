@@ -1,6 +1,6 @@
-# Flockwise
+# Swapnil Poultry Farm
 
-Flockwise is a responsive, installable poultry-farm dashboard. It runs in a web browser on desktop and mobile, can sync farm records through Supabase, and caches the app for offline use.
+Swapnil Poultry Farm is a responsive, installable poultry-farm dashboard. It runs in a web browser on desktop and mobile, can sync farm records through Supabase, and caches the app for offline use.
 
 ## Features
 
@@ -23,7 +23,7 @@ Serve this folder over `localhost` or HTTPS (for example, with the VS Code Live 
 3. Under **Build and deployment**, choose **Deploy from a branch**, select `main` and `/(root)`, then save.
 4. Open the published HTTPS URL shown on the Pages settings screen. On mobile, use the browser's **Add to Home Screen** / **Install app** option.
 
-GitHub Pages hosts static files for free. A custom domain is optional. When the browser supports the install prompt, use **Install Flockwise** in the navigation menu; otherwise use the browser's **Add to Home Screen** option.
+GitHub Pages hosts static files for free. A custom domain is optional. When the browser supports the install prompt, use **Install Swapnil Poultry Farm** in the navigation menu; otherwise use the browser's **Add to Home Screen** option.
 
 ## Data and feed calculations
 

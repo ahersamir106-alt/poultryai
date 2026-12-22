@@ -1,5 +1,5 @@
-const CACHE_NAME = "flockwise-v22";
-const APP_ASSETS = ["./", "./index.html", "./styles.css", "./app.js", "./backend-config.js", "./manifest.json", "./icon2.svg"];
+const CACHE_NAME = "flockwise-v23";
+const APP_ASSETS = ["./", "./index.html", "./styles.css", "./app.js", "./backend-config.js", "./manifest.json", "./icon.svg"];
 
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(

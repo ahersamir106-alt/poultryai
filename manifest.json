@@ -1,7 +1,7 @@
 {
-  "name": "Flockwise — Poultry Farm Management",
-  "short_name": "Flockwise",
-  "description": "Offline-ready poultry flock records, feed tracking, and batch reports.",
+  "name": "Swapnil Poultry Farm",
+  "short_name": "Swapnil Farm",
+  "description": "Poultry farm records, feed tracking, and batch reports.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
@@ -9,7 +9,7 @@
   "theme_color": "#f5f7f2",
   "icons": [
     {
-      "src": "icon2.svg",
+      "src": "icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any maskable"
