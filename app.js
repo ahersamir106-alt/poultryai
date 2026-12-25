@@ -607,15 +607,27 @@ function updateFeedConversionHint() {
       : "Create a batch with a bag weight to record feed.";
 }
 
+function updateLiftingAverageWeight() {
+  const birds = Number($("#lifting-birds").value);
+  const weightKg = Number($("#lifting-weight").value);
+  $("#lifting-average-weight").value = birds > 0 && weightKg > 0 && Number.isFinite(birds) && Number.isFinite(weightKg)
+    ? (weightKg * 1000 / birds).toLocaleString(undefined, { maximumFractionDigits: 2 })
+    : "";
+}
+
 function renderLiftings() {
   const totalBirds = data.liftings.reduce((sum, lifting) => sum + Number(lifting.birds || 0), 0);
   const totalWeightKg = data.liftings.reduce((sum, lifting) => sum + Number(lifting.weightKg || 0), 0);
   $("#lifting-total-birds").textContent = totalBirds.toLocaleString();
   $("#lifting-total-weight").textContent = `${totalWeightKg.toLocaleString(undefined, { maximumFractionDigits: 2 })} kg`;
+  $("#lifting-average-weight-summary").textContent = totalBirds > 0
+    ? `${(totalWeightKg * 1000 / totalBirds).toLocaleString(undefined, { maximumFractionDigits: 2 })} g`
+    : "—";
   $("#lifting-count").textContent = `${data.liftings.length} ${data.liftings.length === 1 ? "entry" : "entries"}`;
   $("#lifting-entries").innerHTML = data.liftings.slice().sort((a, b) => b.date.localeCompare(a.date)).map(lifting => {
     const batch = data.batches.find(item => item.id === lifting.batchId);
-    return `<tr><td>${prettyDate(lifting.date)}</td><td>${escapeHTML(batch?.name || "Batch removed")}</td><td>${escapeHTML(lifting.vehicle)}</td><td>${Number(lifting.birds).toLocaleString()}</td><td>${Number(lifting.weightKg).toLocaleString(undefined, { maximumFractionDigits: 2 })}</td></tr>`;
+    const averageWeightGrams = Number(lifting.birds) > 0 ? Number(lifting.weightKg) * 1000 / Number(lifting.birds) : 0;
+    return `<tr><td>${prettyDate(lifting.date)}</td><td>${escapeHTML(batch?.name || "Batch removed")}</td><td>${escapeHTML(lifting.vehicle)}</td><td>${Number(lifting.birds).toLocaleString()}</td><td>${Number(lifting.weightKg).toLocaleString(undefined, { maximumFractionDigits: 2 })}</td><td>${averageWeightGrams.toLocaleString(undefined, { maximumFractionDigits: 2 })}</td></tr>`;
   }).join("");
   $("#lifting-empty").classList.toggle("show", data.liftings.length === 0);
   const batch = data.batches.find(item => item.id === $("#lifting-batch").value);
@@ -881,6 +893,7 @@ function saveLifting(event) {
   }
   $("#lifting-form").reset();
   $("#lifting-date").value = todayISO();
+  updateLiftingAverageWeight();
   $("#lifting-batch").value = batchId;
   $("#lifting-feedback").textContent = "Saved on this device.";
   renderAll(batchId);
@@ -943,6 +956,8 @@ function initialize() {
   $("#active-batch").addEventListener("change", () => renderAll($("#active-batch").value));
   $("#manage-batch").addEventListener("change", () => renderAll($("#manage-batch").value));
   $("#lifting-batch").addEventListener("change", () => renderLiftings());
+  $("#lifting-birds").addEventListener("input", updateLiftingAverageWeight);
+  $("#lifting-weight").addEventListener("input", updateLiftingAverageWeight);
   $("#entry-batch").addEventListener("change", () => {
     updateFeedConversionHint();
     updateFeedEfficiencyPreview();
