@@ -37,6 +37,6 @@ The app's public key is safe to include in the client only because the SQL schem
 
 Daily feed quantities are entered as bags and converted to kilograms using the selected batch's bag weight. For older batches without a bag weight, select a batch and set its bag weight in the daily-entry form before recording feed; existing kilogram records are preserved and displayed as equivalent bags.
 
-FCR is calculated as cumulative feed consumed (kg) ÷ current live body weight (kg). Current live body weight is the live bird count multiplied by the latest average weight, converted to kilograms.
+FCR is calculated as cumulative feed consumed (kg) ÷ (current live body weight + total weight lifted). Current live body weight is the live bird count multiplied by the latest average weight, converted to kilograms. Total batch weight includes both current live body weight and the weight of birds already lifted.
 
 Mortality percentage is cumulative recorded mortality divided by the batch's starting bird count, shown on the dashboard and batch report.

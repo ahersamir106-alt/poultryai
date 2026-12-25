@@ -418,14 +418,16 @@ function getBatchStats(batch) {
   const latest = entries[entries.length - 1];
   const currentWeight = latest ? Number(latest.weight) : Number(batch.startWeight || 0);
   const liveBiomassKg = currentWeight * liveBirds / 1000;
+  const liftedWeightKg = liftings.reduce((sum, lifting) => sum + Number(lifting.weightKg || 0), 0);
+  const totalBiomassKg = liveBiomassKg + liftedWeightKg;
   const bagCounts = Number(batch.bagWeightKg) > 0 ? entries.map(entry => entryBagCount(entry, batch)) : [];
   const totalBags = bagCounts.length ? bagCounts.reduce((sum, bags) => sum + bags, 0) : null;
   return {
     entries, mortality, liftings, liftedBirds,
     mortalityPercent: startingBirds > 0 ? mortality / startingBirds * 100 : null,
     liveBirds, totalFeed, latest, currentWeight,
-    batchWeightKg: liveBiomassKg, totalBags,
-    feedEfficiency: liveBiomassKg > 0 ? totalFeed / liveBiomassKg : null
+    liveBiomassKg, liftedWeightKg, totalBiomassKg, totalBags,
+    feedEfficiency: totalBiomassKg > 0 ? totalFeed / totalBiomassKg : null
   };
 }
 
@@ -495,7 +497,10 @@ function renderDashboard() {
       : "Set bag weight to calculate bags";
   $("#stat-total-mortality").textContent = stats ? stats.mortality.toLocaleString() : "—";
   $("#stat-mortality-rate").textContent = stats ? formatMortalityPercent(stats) : "All recorded losses";
-  $("#stat-batch-weight").textContent = stats ? stats.batchWeightKg.toLocaleString(undefined, { maximumFractionDigits: 1 }) : "—";
+  $("#stat-batch-weight").textContent = stats ? stats.totalBiomassKg.toLocaleString(undefined, { maximumFractionDigits: 1 }) : "—";
+  $("#stat-batch-weight-detail").textContent = stats
+    ? `Live body weight: ${stats.liveBiomassKg.toLocaleString(undefined, { maximumFractionDigits: 1 })} kg (live birds × average weight) + ${stats.liftedWeightKg.toLocaleString(undefined, { maximumFractionDigits: 1 })} kg lifted`
+    : "Live birds × average weight + lifted weight";
   $("#stat-feed-efficiency").textContent = stats && stats.feedEfficiency !== null ? stats.feedEfficiency.toFixed(2) : "—";
   $("#weight-change").textContent = stats?.latest ? `Last recorded ${prettyDate(stats.latest.date)}` : "Current batch average";
 
