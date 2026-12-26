@@ -1,4 +1,4 @@
-const CACHE_NAME = "flockwise-v24";
+const CACHE_NAME = "flockwise-v25";
 const APP_ASSETS = ["./", "./index.html", "./styles.css", "./app.js", "./backend-config.js", "./manifest.json", "./icon.svg"];
 
 self.addEventListener("install", event => {

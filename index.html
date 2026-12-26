@@ -45,7 +45,7 @@
         </nav>
         <div class="sidebar-bottom">
           <button class="button button-outline sidebar-install" id="install-button" type="button" hidden>⇩ Install Swapnil Poultry Farm</button>
-          <div class="offline-card"><span class="online-dot"></span><span><strong id="sync-title">Local-only data</strong><small id="sync-detail">Configure cloud sync to use multiple devices</small></span></div>
+          <div class="offline-card" hidden><span class="online-dot"></span><span><strong id="sync-title">Local-only data</strong><small id="sync-detail">Configure cloud sync to use multiple devices</small></span></div>
           <div class="profile"><div class="avatar">F</div><span><strong id="account-name">Farm manager</strong><small id="account-mode">Local account</small></span><button id="logout-button" class="icon-button" type="button" title="Sign out" aria-label="Sign out" hidden>↪</button><button id="export-data" class="icon-button" title="Export your data" aria-label="Export your data">⇧</button></div>
         </div>
       </aside>
@@ -59,7 +59,7 @@
 
         <section class="view active-view" id="dashboard">
           <div class="page-heading">
-            <div><p class="eyebrow"><span id="weekday"></span>, <span id="pretty-date"></span></p><h1>Good morning, farmer <span class="wave">✳</span></h1><p class="page-subtitle">Here’s how your flock is doing today.</p></div>
+            <div><p class="eyebrow"><span id="weekday"></span>, <span id="pretty-date"></span></p></div>
           </div>
 
           <div class="batch-toolbar">
@@ -176,7 +176,7 @@
           <p class="report-disclaimer">FCR = cumulative feed consumed (kg) ÷ (current live body weight + total weight lifted). Current live body weight is live birds × latest average weight, converted to kilograms.</p>
         </section>
 
-        <footer class="app-footer"><span>Swapnil Poultry Farm <span class="brand-period">·</span> Farm smarter, flock by flock.</span><span>Works offline <i class="online-dot"></i></span></footer>
+        <footer class="app-footer"><span>Swapnil Poultry Farm <span class="brand-period">·</span> Farm smarter, flock by flock.</span></footer>
       </main>
     </div>
     <div class="toast" id="toast" role="status"></div>
